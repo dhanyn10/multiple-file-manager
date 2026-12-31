@@ -38,4 +38,6 @@ npm run dev
 
 - `npm run dev` — start the Vite dev server and Electron in development mode
 - `npm run lint` — run ESLint
+- `npm run typecheck` — run TypeScript type checking
+- `npm test` — run unit tests with Vitest
 - `npm run build` — typecheck, build renderer/main/preload, and package the app with electron-builder

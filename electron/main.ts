@@ -3,6 +3,15 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import Store from 'electron-store'
 import path from 'node:path'
+import {
+  getErrorMessage,
+  getSafeExternalUrl,
+  isSafeFileName,
+  parseRenameOperation,
+  resolveDirectoryPath,
+  resolveSafeChildPath,
+} from './security'
+import type { RenameOperation } from './security'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -26,12 +35,6 @@ process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 
 
 let win: BrowserWindow | null
 
-interface RenameOperation {
-  originalName: string
-  newName: string
-  timestamp?: string
-}
-
 interface StoreSchema {
   renameHistory: RenameOperation[]
 }
@@ -43,72 +46,6 @@ const store = new Store<StoreSchema>({
 
 // Log the path to the console for easy access
 console.log('Electron-store data path:', store.path);
-
-function getErrorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
-}
-
-function isSafeFileName(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && !value.includes('\0')
-}
-
-function resolveDirectoryPath(dirPath: unknown): string {
-  if (typeof dirPath !== 'string' || dirPath.length === 0 || dirPath.includes('\0')) {
-    throw new Error('Invalid directory path')
-  }
-  if (!path.isAbsolute(dirPath)) {
-    throw new Error('Directory path must be absolute')
-  }
-  return path.resolve(dirPath)
-}
-
-/**
- * Resolves a file name against its parent directory and verifies that the
- * resulting path stays inside that directory (prevents path traversal).
- */
-function resolveSafeChildPath(directory: string, fileName: string): string {
-  const baseDir = path.resolve(directory)
-  const targetPath = path.resolve(baseDir, fileName)
-  const relativePath = path.relative(baseDir, targetPath)
-
-  if (
-    relativePath === '' ||
-    relativePath === '..' ||
-    relativePath.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relativePath)
-  ) {
-    throw new Error(`Invalid file name: ${fileName}`)
-  }
-
-  return targetPath
-}
-
-function parseRenameOperation(operation: unknown): RenameOperation {
-  if (typeof operation !== 'object' || operation === null) {
-    throw new Error('Invalid rename operation')
-  }
-
-  const record = operation as Record<string, unknown>
-  const { originalName, newName } = record
-
-  if (!isSafeFileName(originalName) || !isSafeFileName(newName)) {
-    throw new Error('Invalid file name in rename operation')
-  }
-
-  return { originalName, newName }
-}
-
-function getSafeExternalUrl(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length === 0) return null
-
-  try {
-    const parsedUrl = new URL(value)
-    if (parsedUrl.protocol !== 'https:') return null
-    return parsedUrl.toString()
-  } catch {
-    return null
-  }
-}
 
 function createWindow() {
   win = new BrowserWindow({
