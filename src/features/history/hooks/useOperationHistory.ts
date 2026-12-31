@@ -99,17 +99,18 @@ export const useOperationHistory = (
         const result = await runBulkOperation('Delete', () => window.mfm.actions.deleteFiles(directory, filesToDelete));
         if (!result) return;
 
-        const succeededNames = new Set(
-            result.results.filter(item => item.success).map(item => item.item),
-        );
-        const succeededOperations = operations.filter(op => succeededNames.has(op.fileName));
-        if (succeededOperations.length === 0) return;
+        const succeededResults = result.results.filter(item => item.success);
+        const succeededNames = new Set(succeededResults.map(item => item.item));
+        if (succeededResults.length === 0) return;
 
-        const undoOps: RenameOperation[] = succeededOperations.map(op => ({
-            originalName: op.fileName,
-            newName: `DELETED_${op.timestamp}`,
-            timestamp: op.timestamp,
-        }));
+        const undoOps: RenameOperation[] = succeededResults.map(item => {
+            const timestamp = item.timestamp ?? operations.find(op => op.fileName === item.item)?.timestamp ?? new Date().toISOString();
+            return {
+                originalName: item.item,
+                newName: `DELETED_${timestamp}`,
+                timestamp,
+            };
+        });
 
         setUndoStack(prev => [...undoOps, ...prev]);
         setRedoStack([]);

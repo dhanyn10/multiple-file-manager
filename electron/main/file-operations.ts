@@ -79,7 +79,7 @@ export async function executeDeleteBulk(
     executeItem: async ({ fileName, fullPath }, results) => {
       const trashEntry = await moveFileToAppTrash(trashDirectory, fullPath, directory, fileName);
       trashEntries.push(trashEntry);
-      results.push({ item: fileName, success: true });
+      results.push({ item: fileName, success: true, timestamp: trashEntry.deletedAt });
     },
     toFailure: (failed, error) => ({
       item: failed.fileName,

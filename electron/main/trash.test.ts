@@ -2,8 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  addDeleteHistoryEntries,
   findLatestTrashEntryIndex,
   moveFileToAppTrash,
+  pruneTrashEntries,
+  removeHistoryEntriesForTrash,
   restoreTrashEntry,
   type TrashEntry,
 } from './trash';
@@ -66,5 +69,101 @@ describe('app-managed trash', () => {
     expect(findLatestTrashEntryIndex(entries, workspace.workspaceDir, 'file.txt')).toBe(2);
     expect(findLatestTrashEntryIndex(entries, workspace.workspaceDir, 'missing.txt')).toBe(-1);
     expect(findLatestTrashEntryIndex(entries, path.join(workspace.rootDir, 'elsewhere'), 'file.txt')).toBe(-1);
+  });
+
+  it('prunes expired entries and orphaned trash files', async () => {
+    const sourcePath = await workspace.createFile('expired.txt', 'old content');
+    const entry = await moveFileToAppTrash(
+      workspace.trashDir,
+      sourcePath,
+      workspace.workspaceDir,
+      'expired.txt',
+    );
+    const expiredEntry = { ...entry, deletedAt: '2026-01-01T00:00:00.000Z' };
+    const orphanPath = path.join(workspace.trashDir, 'orphan-file');
+    await fs.promises.writeFile(orphanPath, 'orphan');
+
+    const result = await pruneTrashEntries(
+      workspace.trashDir,
+      [expiredEntry],
+      Date.parse('2026-02-01T00:00:00.000Z'),
+      24 * 60 * 60 * 1000,
+    );
+
+    expect(result.keptEntries).toEqual([]);
+    expect(result.removedEntries).toEqual([expiredEntry]);
+    expect(await workspace.exists(expiredEntry.trashPath)).toBe(false);
+    expect(await workspace.exists(orphanPath)).toBe(false);
+  });
+
+  it('keeps only the newest trash entries up to the limit', async () => {
+    const firstSource = await workspace.createFile('first.txt', 'first');
+    const secondSource = await workspace.createFile('second.txt', 'second');
+    const firstEntry = await moveFileToAppTrash(
+      workspace.trashDir,
+      firstSource,
+      workspace.workspaceDir,
+      'first.txt',
+    );
+    const secondEntry = await moveFileToAppTrash(
+      workspace.trashDir,
+      secondSource,
+      workspace.workspaceDir,
+      'second.txt',
+    );
+    const oldEntry = { ...firstEntry, deletedAt: '2026-01-30T00:00:00.000Z' };
+    const newEntry = { ...secondEntry, deletedAt: '2026-01-31T00:00:00.000Z' };
+
+    const result = await pruneTrashEntries(
+      workspace.trashDir,
+      [oldEntry, newEntry],
+      Date.parse('2026-02-01T00:00:00.000Z'),
+      30 * 24 * 60 * 60 * 1000,
+      1,
+    );
+
+    expect(result.keptEntries).toEqual([newEntry]);
+    expect(result.removedEntries).toEqual([oldEntry]);
+    expect(await workspace.exists(oldEntry.trashPath)).toBe(false);
+    expect(await workspace.exists(newEntry.trashPath)).toBe(true);
+  });
+
+  it('drops metadata for entries whose trash file is missing', async () => {
+    const missingEntry: TrashEntry = {
+      id: 'missing-id',
+      originalName: 'gone.txt',
+      originalDirectory: workspace.workspaceDir,
+      trashPath: path.join(workspace.trashDir, 'missing-id'),
+      deletedAt: '2026-01-31T00:00:00.000Z',
+    };
+
+    const result = await pruneTrashEntries(
+      workspace.trashDir,
+      [missingEntry],
+      Date.parse('2026-02-01T00:00:00.000Z'),
+    );
+
+    expect(result.keptEntries).toEqual([]);
+    expect(result.removedEntries).toEqual([missingEntry]);
+  });
+
+  it('adds and removes delete history entries together with trash entries', () => {
+    const entry: TrashEntry = {
+      id: 'history-id',
+      originalName: 'file.txt',
+      originalDirectory: workspace.workspaceDir,
+      trashPath: path.join(workspace.trashDir, 'history-id'),
+      deletedAt: '2026-01-31T00:00:00.000Z',
+    };
+
+    const history = addDeleteHistoryEntries([], [entry]);
+    expect(history).toEqual([
+      {
+        originalName: 'file.txt',
+        newName: 'DELETED_2026-01-31T00:00:00.000Z',
+        timestamp: '2026-01-31T00:00:00.000Z',
+      },
+    ]);
+    expect(removeHistoryEntriesForTrash(history, [entry])).toEqual([]);
   });
 });
