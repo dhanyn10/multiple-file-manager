@@ -3,7 +3,11 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['src/**/*.test.{ts,tsx}', 'electron/**/*.test.ts'],
+    include: [
+      'src/**/*.test.{ts,tsx}',
+      'electron/**/*.test.ts',
+      'tests/integration/**/*.test.{ts,tsx}',
+    ],
     reporters: [
       'default',
       ['vitest-sonar-reporter', {
@@ -16,7 +20,13 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov'],
       reportsDirectory: 'coverage',
-      include: ['src/**/*.{ts,tsx}', 'electron/main/security.ts', 'electron/main/trash.ts', 'electron/main/operations.ts'],
+      include: [
+        'src/**/*.{ts,tsx}',
+        'electron/main/security.ts',
+        'electron/main/trash.ts',
+        'electron/main/operations.ts',
+        'electron/main/file-operations.ts',
+      ],
       exclude: [
         '**/*.test.{ts,tsx}',
         '**/*.d.ts',
