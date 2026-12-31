@@ -20,7 +20,7 @@ function NavigationBar({ actionsSlot, onHistoryClick, isHistorySidebarOpen, show
   return (
     <header className="sticky top-0 z-20 bg-blue-600 text-white shadow-lg">
       <nav className="container mx-auto px-4 py-3 flex items-center justify-between">
-        <a href="#" className="font-bold text-xl">File Manager</a>
+        <h1 className="font-bold text-xl">File Manager</h1>
         <div className="flex items-center space-x-4">
           {actionsSlot}
           {showResizeButtons && (

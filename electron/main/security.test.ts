@@ -18,6 +18,8 @@ describe('filesystem security helpers', () => {
     expect(() => resolveDirectoryPath('')).toThrow('Invalid directory path');
     expect(() => resolveDirectoryPath(null)).toThrow('Invalid directory path');
     expect(() => resolveDirectoryPath(`${baseDir}\0`)).toThrow('Invalid directory path');
+    const traversalPath = `${baseDir}${path.sep}..${path.sep}${path.basename(baseDir)}`;
+    expect(() => resolveDirectoryPath(traversalPath)).toThrow('Directory path must not contain traversal segments');
   });
 
   it('keeps child paths inside the directory', () => {
