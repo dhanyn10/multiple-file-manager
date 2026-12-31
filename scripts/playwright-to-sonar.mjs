@@ -13,7 +13,7 @@ function escapeXml(value) {
 function collectSpecs(suite, titles, target, rootPrefix) {
   const nextTitles = suite.title ? [...titles, suite.title] : titles;
   for (const spec of suite.specs ?? []) {
-    const rawFile = (spec.file ?? suite.file ?? 'app.spec.ts').split('\\').join('/');
+    const rawFile = (spec.file ?? suite.file ?? 'app.spec.ts').replaceAll('\\', '/');
     const filePath = rootPrefix && !rawFile.startsWith(`${rootPrefix}/`)
       ? `${rootPrefix}/${rawFile}`
       : rawFile;
@@ -46,7 +46,7 @@ if (!inputFile || !outputFile) {
 const report = JSON.parse(fs.readFileSync(inputFile, 'utf8'));
 const grouped = new Map();
 const rootPrefix = report.config?.rootDir
-  ? path.relative(process.cwd(), report.config.rootDir).split('\\').join('/')
+  ? path.relative(process.cwd(), report.config.rootDir).replaceAll('\\', '/')
   : '';
 for (const suite of report.suites ?? []) {
   collectSpecs(suite, [], grouped, rootPrefix);
@@ -60,13 +60,18 @@ for (const [filePath, tests] of grouped.entries()) {
     if (test.status === 'passed') {
       lines.push(`    <testCase ${attrs} />`);
     } else if (test.status === 'failed' || test.status === 'timedOut') {
-      lines.push(`    <testCase ${attrs}>`);
-      lines.push(`      <failure message="${escapeXml(test.error || test.status)}">${escapeXml(test.error || test.status)}</failure>`);
-      lines.push('    </testCase>');
+      const failureMessage = escapeXml(test.error || test.status);
+      lines.push(
+        `    <testCase ${attrs}>`,
+        `      <failure message="${failureMessage}">${failureMessage}</failure>`,
+        '    </testCase>',
+      );
     } else {
-      lines.push(`    <testCase ${attrs}>`);
-      lines.push(`      <skipped message="${escapeXml(test.status)}" />`);
-      lines.push('    </testCase>');
+      lines.push(
+        `    <testCase ${attrs}>`,
+        `      <skipped message="${escapeXml(test.status)}" />`,
+        '    </testCase>',
+      );
     }
   }
   lines.push('  </file>');

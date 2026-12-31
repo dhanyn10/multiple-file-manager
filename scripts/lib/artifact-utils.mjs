@@ -17,5 +17,5 @@ export function collectFiles(directory, fileName) {
 }
 
 export function normalizeSeparators(value) {
-  return value.split('\\').join('/');
+  return value.replaceAll('\\', '/');
 }
