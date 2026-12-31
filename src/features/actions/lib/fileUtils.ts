@@ -27,12 +27,12 @@ interface DetectedSequence {
   paddingLength: number;
 }
 
-function isDigitCode(code: number): boolean {
-  return code >= 48 && code <= 57;
+function isDigitCode(code: number | undefined): boolean {
+  return code !== undefined && code >= 48 && code <= 57;
 }
 
-function isWordCharCode(code: number): boolean {
-  return (
+function isWordCharCode(code: number | undefined): boolean {
+  return code !== undefined && (
     (code >= 48 && code <= 57) || // 0-9
     (code >= 65 && code <= 90) || // A-Z
     (code >= 97 && code <= 122) || // a-z
@@ -41,8 +41,8 @@ function isWordCharCode(code: number): boolean {
 }
 
 // Matches the exact set of characters covered by the ECMAScript \s class.
-function isWhitespaceCode(code: number): boolean {
-  return (
+function isWhitespaceCode(code: number | undefined): boolean {
+  return code !== undefined && (
     (code >= 0x09 && code <= 0x0d) ||
     code === 0x20 ||
     code === 0xa0 ||
@@ -59,7 +59,7 @@ function isWhitespaceCode(code: number): boolean {
 
 function findTrailingDigitStart(value: string): number {
   let digitStart = value.length;
-  while (digitStart > 0 && isDigitCode(value.charCodeAt(digitStart - 1))) {
+  while (digitStart > 0 && isDigitCode(value.codePointAt(digitStart - 1))) {
     digitStart--;
   }
   return digitStart;
@@ -73,7 +73,7 @@ function findTrailingDigitStart(value: string): number {
 function parseNumericFileName(fileName: string): ParsedNumericFileName | null {
   let lastDigitIndex = -1;
   for (let i = fileName.length - 1; i >= 0; i--) {
-    if (isDigitCode(fileName.charCodeAt(i))) {
+    if (isDigitCode(fileName.codePointAt(i))) {
       lastDigitIndex = i;
       break;
     }
@@ -82,7 +82,7 @@ function parseNumericFileName(fileName: string): ParsedNumericFileName | null {
   if (lastDigitIndex === -1) return null;
 
   let numberStart = lastDigitIndex;
-  while (numberStart > 0 && isDigitCode(fileName.charCodeAt(numberStart - 1))) {
+  while (numberStart > 0 && isDigitCode(fileName.codePointAt(numberStart - 1))) {
     numberStart--;
   }
 
@@ -111,7 +111,7 @@ function stripNumericSuffix(baseName: string): string | null {
   if (digitStart === baseName.length || digitStart < 2) {
     return null;
   }
-  if (baseName.charCodeAt(digitStart - 1) !== 95) { // _
+  if (baseName.codePointAt(digitStart - 1) !== 95) { // _
     return null;
   }
   return baseName.slice(0, digitStart - 1);
@@ -119,7 +119,7 @@ function stripNumericSuffix(baseName: string): string | null {
 
 function findOpenParenForSuffix(baseName: string): number {
   const length = baseName.length;
-  if (baseName.charCodeAt(length - 1) !== 41) { // )
+  if (baseName.codePointAt(length - 1) !== 41) { // )
     return -1;
   }
 
@@ -129,7 +129,7 @@ function findOpenParenForSuffix(baseName: string): number {
   }
 
   for (let i = openIndex + 1; i < length - 1; i++) {
-    if (!isDigitCode(baseName.charCodeAt(i))) {
+    if (!isDigitCode(baseName.codePointAt(i))) {
       return -1;
     }
   }
@@ -138,7 +138,7 @@ function findOpenParenForSuffix(baseName: string): number {
 
 function findParenthesizedSuffixStart(baseName: string, openIndex: number): number {
   let suffixStart = openIndex;
-  while (suffixStart > 1 && isWhitespaceCode(baseName.charCodeAt(suffixStart - 1))) {
+  while (suffixStart > 1 && isWhitespaceCode(baseName.codePointAt(suffixStart - 1))) {
     suffixStart--;
   }
   if (suffixStart < 1 || suffixStart > openIndex) {
@@ -170,7 +170,7 @@ function stripDuplicateSuffix(baseName: string): string {
 
 function hasValidExtension(fileName: string, lastDotIndex: number): boolean {
   for (let i = lastDotIndex + 1; i < fileName.length; i++) {
-    if (!isWordCharCode(fileName.charCodeAt(i))) {
+    if (!isWordCharCode(fileName.codePointAt(i))) {
       return false;
     }
   }
