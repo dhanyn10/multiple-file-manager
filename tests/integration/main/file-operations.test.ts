@@ -24,10 +24,22 @@ describe('main process file operations integration', () => {
     await fs.promises.rm(tempRoot, { recursive: true, force: true });
   });
 
+  function workspacePath(name: string): string {
+    return path.join(workspaceDir, name);
+  }
+
   async function createFile(name: string, content: string): Promise<string> {
-    const filePath = path.join(workspaceDir, name);
+    const filePath = workspacePath(name);
     await fs.promises.writeFile(filePath, content);
     return filePath;
+  }
+
+  async function expectFileContent(name: string, expectedContent: string): Promise<void> {
+    await expect(fs.promises.readFile(workspacePath(name), 'utf8')).resolves.toBe(expectedContent);
+  }
+
+  async function expectFileMissing(name: string): Promise<void> {
+    await expect(fs.promises.access(workspacePath(name))).rejects.toThrow();
   }
 
   it('renames files and reports completed operations for history', async () => {
@@ -42,11 +54,13 @@ describe('main process file operations integration', () => {
       { item: 'alpha.txt', target: 'beta.txt', success: true },
     ]);
     expect(completedOperations).toHaveLength(1);
-    expect(completedOperations[0].originalName).toBe('alpha.txt');
-    expect(completedOperations[0].newName).toBe('beta.txt');
-    expect(completedOperations[0].timestamp).toEqual(expect.any(String));
-    await expect(fs.promises.readFile(path.join(workspaceDir, 'beta.txt'), 'utf8')).resolves.toBe('alpha content');
-    await expect(fs.promises.access(path.join(workspaceDir, 'alpha.txt'))).rejects.toThrow();
+    expect(completedOperations[0]).toMatchObject({
+      originalName: 'alpha.txt',
+      newName: 'beta.txt',
+      timestamp: expect.any(String),
+    });
+    await expectFileContent('beta.txt', 'alpha content');
+    await expectFileMissing('alpha.txt');
   });
 
   it('moves deleted files to app trash and restores their original content', async () => {
@@ -55,7 +69,7 @@ describe('main process file operations integration', () => {
     const deleteResult = await executeDeleteBulk(workspaceDir, ['report.txt'], trashDir, []);
     expect(deleteResult.result.success).toBe(true);
     expect(deleteResult.trashEntries).toHaveLength(1);
-    await expect(fs.promises.access(path.join(workspaceDir, 'report.txt'))).rejects.toThrow();
+    await expectFileMissing('report.txt');
 
     const restoreResult = await executeRestoreBulk(
       workspaceDir,
@@ -64,7 +78,7 @@ describe('main process file operations integration', () => {
     );
     expect(restoreResult.result.success).toBe(true);
     expect(restoreResult.trashEntries).toHaveLength(0);
-    await expect(fs.promises.readFile(path.join(workspaceDir, 'report.txt'), 'utf8')).resolves.toBe('important report');
+    await expectFileContent('report.txt', 'important report');
   });
 
   it('fails preflight without modifying files when a rename target exists', async () => {
@@ -78,8 +92,8 @@ describe('main process file operations integration', () => {
     expect(result.success).toBe(false);
     expect(result.error).toContain('Target file already exists');
     expect(completedOperations).toEqual([]);
-    await expect(fs.promises.readFile(path.join(workspaceDir, 'alpha.txt'), 'utf8')).resolves.toBe('alpha');
-    await expect(fs.promises.readFile(path.join(workspaceDir, 'beta.txt'), 'utf8')).resolves.toBe('beta');
+    await expectFileContent('alpha.txt', 'alpha');
+    await expectFileContent('beta.txt', 'beta');
   });
 
   it('does not overwrite an existing target on restore and keeps the trash entry', async () => {
@@ -92,6 +106,6 @@ describe('main process file operations integration', () => {
     expect(restoreResult.result.success).toBe(false);
     expect(restoreResult.result.error).toContain('already exists');
     expect(restoreResult.trashEntries).toHaveLength(1);
-    await expect(fs.promises.readFile(path.join(workspaceDir, 'notes.txt'), 'utf8')).resolves.toBe('new');
+    await expectFileContent('notes.txt', 'new');
   });
 });

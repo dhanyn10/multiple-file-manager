@@ -12,39 +12,54 @@ import {
 } from './operations';
 import { moveFileToAppTrash, restoreTrashEntry, type TrashEntry } from './trash';
 
+interface BulkPlanOptions<TItem> {
+  buildPlan: () => Promise<TItem[]>;
+  executeItem: (item: TItem, results: BulkOperationItemResult[]) => Promise<void>;
+  toFailure: (item: TItem, error: string) => BulkOperationItemResult;
+}
+
+async function executeBulkPlan<TItem>(options: BulkPlanOptions<TItem>): Promise<BulkOperationResult> {
+  const results: BulkOperationItemResult[] = [];
+  let plan: TItem[] = [];
+
+  try {
+    plan = await options.buildPlan();
+    for (const item of plan) {
+      await options.executeItem(item, results);
+    }
+    return { success: true, results };
+  } catch (err) {
+    const error = getErrorMessage(err);
+    const failed = plan[results.length];
+    if (failed) {
+      results.push(options.toFailure(failed, error));
+    }
+    return { success: false, error, results };
+  }
+}
+
 export interface RenameExecutionResult {
   result: BulkOperationResult;
   completedOperations: RenameOperation[];
 }
 
 export async function executeRenameBulk(directory: string, operations: unknown): Promise<RenameExecutionResult> {
-  const results: BulkOperationItemResult[] = [];
   const completedOperations: RenameOperation[] = [];
-  let plan: RenamePlanItem[] = [];
-
-  try {
-    plan = await buildRenamePlan(directory, operations);
-    for (const { operation, oldPath, newPath } of plan) {
+  const result = await executeBulkPlan<RenamePlanItem>({
+    buildPlan: () => buildRenamePlan(directory, operations),
+    executeItem: async ({ operation, oldPath, newPath }, results) => {
       await fs.promises.rename(oldPath, newPath);
       completedOperations.push({ ...operation, timestamp: new Date().toISOString() });
       results.push({ item: operation.originalName, target: operation.newName, success: true });
-    }
-    return { result: { success: true, results }, completedOperations };
-  } catch (err) {
-    const failed = plan[results.length];
-    if (failed) {
-      results.push({
-        item: failed.operation.originalName,
-        target: failed.operation.newName,
-        success: false,
-        error: getErrorMessage(err),
-      });
-    }
-    return {
-      result: { success: false, error: getErrorMessage(err), results },
-      completedOperations,
-    };
-  }
+    },
+    toFailure: (failed, error) => ({
+      item: failed.operation.originalName,
+      target: failed.operation.newName,
+      success: false,
+      error,
+    }),
+  });
+  return { result, completedOperations };
 }
 
 export interface DeleteExecutionResult {
@@ -58,28 +73,21 @@ export async function executeDeleteBulk(
   trashDirectory: string,
   existingTrashEntries: TrashEntry[],
 ): Promise<DeleteExecutionResult> {
-  const results: BulkOperationItemResult[] = [];
   const trashEntries = [...existingTrashEntries];
-  let plan: DeletePlanItem[] = [];
-
-  try {
-    plan = await buildDeletePlan(directory, filesToDelete);
-    for (const { fileName, fullPath } of plan) {
+  const result = await executeBulkPlan<DeletePlanItem>({
+    buildPlan: () => buildDeletePlan(directory, filesToDelete),
+    executeItem: async ({ fileName, fullPath }, results) => {
       const trashEntry = await moveFileToAppTrash(trashDirectory, fullPath, directory, fileName);
       trashEntries.push(trashEntry);
       results.push({ item: fileName, success: true });
-    }
-    return { result: { success: true, results }, trashEntries };
-  } catch (err) {
-    const failed = plan[results.length];
-    if (failed) {
-      results.push({ item: failed.fileName, success: false, error: getErrorMessage(err) });
-    }
-    return {
-      result: { success: false, error: getErrorMessage(err), results },
-      trashEntries,
-    };
-  }
+    },
+    toFailure: (failed, error) => ({
+      item: failed.fileName,
+      success: false,
+      error,
+    }),
+  });
+  return { result, trashEntries };
 }
 
 export interface RestoreExecutionResult {
@@ -92,27 +100,20 @@ export async function executeRestoreBulk(
   filesToRestore: unknown,
   existingTrashEntries: TrashEntry[],
 ): Promise<RestoreExecutionResult> {
-  const results: BulkOperationItemResult[] = [];
   const trashEntries = [...existingTrashEntries];
-  let plan: RestorePlanItem[] = [];
-
-  try {
-    plan = await buildRestorePlan(directory, filesToRestore, trashEntries);
-    for (const { fileName, targetPath, entry } of plan) {
+  const result = await executeBulkPlan<RestorePlanItem>({
+    buildPlan: () => buildRestorePlan(directory, filesToRestore, trashEntries),
+    executeItem: async ({ fileName, targetPath, entry }, results) => {
       await restoreTrashEntry(entry, targetPath);
       const entryIndex = trashEntries.indexOf(entry);
       if (entryIndex !== -1) trashEntries.splice(entryIndex, 1);
       results.push({ item: fileName, success: true });
-    }
-    return { result: { success: true, results }, trashEntries };
-  } catch (err) {
-    const failed = plan[results.length];
-    if (failed) {
-      results.push({ item: failed.fileName, success: false, error: getErrorMessage(err) });
-    }
-    return {
-      result: { success: false, error: getErrorMessage(err), results },
-      trashEntries,
-    };
-  }
+    },
+    toFailure: (failed, error) => ({
+      item: failed.fileName,
+      success: false,
+      error,
+    }),
+  });
+  return { result, trashEntries };
 }
