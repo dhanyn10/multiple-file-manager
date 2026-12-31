@@ -10,6 +10,7 @@ import RenameByIndexForm from '../forms/RenameByIndexForm';
 import InsertAtIndexForm from '../forms/InsertAtIndexForm';
 import MissingFilesReport from './MissingFilesReport';
 import ActionPreview from './ActionPreview';
+import SidebarResizer from '../../../shared/ui/SidebarResizer';
 import type { RenameOperation } from '../../../shared/types';
 
 interface FormattedMissingSequence extends IMissingSequence {
@@ -84,7 +85,6 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
   const actionDropdownRef = useRef<HTMLDivElement>(null);
   const [missingFilesReport, setMissingFilesReport] = useState<FormattedMissingSequence[] | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
-  const resizerRef = useRef<HTMLDivElement>(null);
   
   const { sidebarWidth, setSidebarWidth, maxWidth, handleMouseDown } = useResizableSidebar({
     initialWidth: 384,
@@ -152,11 +152,11 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
         }
       });
     } else if (selectedAction === 'rename-by-index' && startIndex !== '') {
-      const start = parseInt(startIndex, 10);
+      const start = Number.parseInt(startIndex, 10);
       // If endIndex is not provided, it means we replace only one character at startIndex.
-      const end = endIndex !== '' ? parseInt(endIndex, 10) : start + 1;
+      const end = endIndex !== '' ? Number.parseInt(endIndex, 10) : start + 1;
 
-      if (!isNaN(start) && !isNaN(end) && start < end) {
+      if (!Number.isNaN(start) && !Number.isNaN(end) && start < end) {
         Array.from(selectedFiles).forEach(file => {
           const lastDotIndex = file.lastIndexOf('.');
           // If there's an extension and the end goes beyond it, cap it at the dot.
@@ -171,8 +171,8 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
         });
       }
     } else if (selectedAction === 'insert-at-index' && startIndex !== '') {
-      const insertIndex = parseInt(startIndex, 10);
-      if (!isNaN(insertIndex)) {
+      const insertIndex = Number.parseInt(startIndex, 10);
+      if (!Number.isNaN(insertIndex)) {
         Array.from(selectedFiles).forEach(file => {
           const newName = file.slice(0, insertIndex) + actionTo + file.slice(insertIndex);
           operations.push({ originalName: file, newName: newName });
@@ -216,23 +216,14 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
       className="bg-slate-50 border-l border-slate-200 flex flex-col h-full relative select-none"
       style={{ width: `${sidebarWidth}px`, maxWidth: maxWidth }}
     >
-      <div
-        ref={resizerRef}
+      <SidebarResizer
+        ariaLabel="Resize actions sidebar"
+        showResizeButtons={showResizeButtons}
         onMouseDown={handleMouseDown}
-        className="absolute top-0 left-0 -ml-2 w-4 h-full cursor-col-resize z-30 flex items-center justify-center"
-        title="Resize sidebar"
-      >
-        <button
-          onClick={(e) => { e.stopPropagation(); onCloseResizeButtons(); }}
-          onMouseEnter={() => onResizeCloseHover(true)}
-          onMouseLeave={() => onResizeCloseHover(false)}
-          className={`bg-red-500 text-white hover:bg-red-600 rounded-full w-4 h-4 flex items-center justify-center transition-opacity duration-200 ${showResizeButtons ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-          aria-label="Close resize controls"
-          title="Close resize controls"
-        >
-          <FontAwesomeIcon icon={faTimes} className="w-2 h-2" />
-        </button>
-      </div>
+        onResizeByKeyboard={(delta) => setSidebarWidth(current => Math.max(current + delta, 320))}
+        onCloseResizeButtons={onCloseResizeButtons}
+        onResizeCloseHover={onResizeCloseHover}
+      />
 
       <div className="flex justify-between items-center p-4 border-b border-slate-200 flex-shrink-0">
         <h3 className="text-lg font-semibold text-slate-900">Actions</h3>
@@ -272,21 +263,23 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
                 </button>
                 {isActionDropdownOpen && (
                   <div className="absolute z-10 mt-1 w-full overflow-auto rounded-md bg-white py-1 text-base shadow-lg focus:outline-none sm:text-sm max-h-60">
-                    <div
+                    <button
+                      type="button"
                       key="default-action"
                       onClick={() => { setSelectedAction(''); setIsActionDropdownOpen(false); }}
-                      className="text-slate-500 relative cursor-pointer select-none py-2 pl-3 pr-9 hover:bg-blue-600 hover:text-white"
+                      className="relative block w-full cursor-pointer select-none py-2 pl-3 pr-9 text-left text-slate-500 hover:bg-blue-600 hover:text-white"
                     >
                       <span className="font-normal block truncate">-- Select Action --</span>
-                    </div>
+                    </button>
                     {availableActions.map((action) => (
-                      <div
+                      <button
+                        type="button"
                         key={action.value}
                         onClick={() => { setSelectedAction(action.value); setIsActionDropdownOpen(false); }}
-                        className="text-slate-900 relative cursor-pointer select-none py-2 pl-3 pr-9 hover:bg-blue-600 hover:text-white"
+                        className="relative block w-full cursor-pointer select-none py-2 pl-3 pr-9 text-left text-slate-900 hover:bg-blue-600 hover:text-white"
                       >
                         <span className="font-normal block truncate">{action.label}</span>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 )}

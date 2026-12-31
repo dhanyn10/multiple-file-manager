@@ -29,16 +29,16 @@ const ActionPreview = ({ selectedFiles, selectedAction, actionFrom, actionTo, st
     } else if (selectedAction === 'rename' && actionFrom) {
       newName = file.replace(actionFrom, actionTo);
     } else if (selectedAction === 'rename-by-index' && startIndex !== '') {
-      const start = parseInt(startIndex, 10);
-      const end = endIndex !== '' ? parseInt(endIndex, 10) : start + 1;
-      if (!isNaN(start) && !isNaN(end) && start < end) {
+      const start = Number.parseInt(startIndex, 10);
+      const end = endIndex !== '' ? Number.parseInt(endIndex, 10) : start + 1;
+      if (!Number.isNaN(start) && !Number.isNaN(end) && start < end) {
         const lastDotIndex = file.lastIndexOf('.');
         const effectiveEnd = (lastDotIndex > start && end > lastDotIndex) ? lastDotIndex : end;
         newName = file.slice(0, start) + actionTo + file.slice(effectiveEnd);
       }
     } else if (selectedAction === 'insert-at-index' && startIndex !== '') {
-      const insertIndex = parseInt(startIndex, 10);
-      if (!isNaN(insertIndex)) {
+      const insertIndex = Number.parseInt(startIndex, 10);
+      if (!Number.isNaN(insertIndex)) {
         newName = file.slice(0, insertIndex) + actionTo + file.slice(insertIndex);
       }
     }

@@ -100,8 +100,8 @@ function App() {
       setEndIndex('');
       return;
     }
-    const startNum = parseInt(startIndex, 10);
-    if (!isNaN(startNum)) {
+    const startNum = Number.parseInt(startIndex, 10);
+    if (!Number.isNaN(startNum)) {
       setEndIndex(String(startNum + indexOffset));
     }
   }, [startIndex, indexOffset, selectedAction]);
@@ -187,14 +187,15 @@ function App() {
           </div>
 
           {files.length === 0 && directory === '' ? (
-            <div 
+            <button
+              type="button"
               className="flex-grow flex flex-col items-center justify-center text-center p-4 mt-4 border-2 border-dashed border-slate-300 rounded-lg cursor-pointer hover:bg-slate-200 transition-colors"
               onClick={handleBrowseClick}
             >
               <FontAwesomeIcon icon={faFolderPlus} className="text-5xl text-slate-400 mb-4" />
-              <h2 className="text-xl font-semibold text-slate-600">Select a folder to get started</h2>
-              <p className="text-slate-500 mt-1">Click here to browse for a folder on your computer.</p>
-            </div>
+              <span className="text-xl font-semibold text-slate-600">Select a folder to get started</span>
+              <span className="text-slate-500 mt-1">Click here to browse for a folder on your computer.</span>
+            </button>
           ) : files.length === 0 && directory !== '' ? (
             <div className="flex-grow flex flex-col items-center justify-center text-center p-4 mt-4 border-2 border-dashed border-slate-300 rounded-lg">
               <h2 className="text-xl font-semibold text-slate-600">This folder is empty</h2>
@@ -219,8 +220,8 @@ function App() {
                   highlightedFiles={recentlyRenamed}
                   onFileSelect={handleFileSelect}
                   activeAction={selectedAction}
-                  startIndex={parseInt(startIndex, 10)}
-                  endIndex={parseInt(endIndex, 10)}
+                  startIndex={Number.parseInt(startIndex, 10)}
+                  endIndex={Number.parseInt(endIndex, 10)}
                 />
               </div>
               <FilePagination

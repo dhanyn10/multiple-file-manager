@@ -7,7 +7,7 @@ interface RangeSliderProps {
 }
 
 const RangeSlider = ({ id, min, max, value, onChange }: RangeSliderProps) => {
-  const numValue = value === '' ? min : parseInt(value, 10);
+  const numValue = value === '' ? min : Number.parseInt(value, 10);
 
   return (
     <div className="flex items-center gap-4">
