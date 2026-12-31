@@ -1,24 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-
-function collectFiles(directory, fileName) {
-  const results = [];
-  if (!fs.existsSync(directory)) return results;
-
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    const fullPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      results.push(...collectFiles(fullPath, fileName));
-    } else if (entry.name === fileName) {
-      results.push(fullPath);
-    }
-  }
-  return results;
-}
-
-function normalizeSourcePath(filePath) {
-  return filePath.split('\\').join('/');
-}
+import { collectFiles, normalizeSeparators } from './lib/artifact-utils.mjs';
 
 function parseLcov(content, files) {
   let current = null;
@@ -26,7 +8,7 @@ function parseLcov(content, files) {
     const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
 
     if (line.startsWith('SF:')) {
-      const sourceFile = normalizeSourcePath(line.slice(3));
+      const sourceFile = normalizeSeparators(line.slice(3));
       const existing = files.get(sourceFile);
       current = existing ?? { da: new Map(), fn: new Map(), fnda: new Map(), brda: new Map() };
       if (!existing) files.set(sourceFile, current);

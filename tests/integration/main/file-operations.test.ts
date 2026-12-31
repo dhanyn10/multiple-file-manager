@@ -7,6 +7,8 @@ import {
   executeRenameBulk,
   executeRestoreBulk,
 } from '../../../electron/main/file-operations';
+import type { TrashEntry } from '../../../electron/main/trash';
+import type { RenameOperation } from '../../../src/shared/types';
 
 describe('main process file operations integration', () => {
   let tempRoot: string;
@@ -28,10 +30,8 @@ describe('main process file operations integration', () => {
     return path.join(workspaceDir, name);
   }
 
-  async function createFile(name: string, content: string): Promise<string> {
-    const filePath = workspacePath(name);
-    await fs.promises.writeFile(filePath, content);
-    return filePath;
+  async function createFile(name: string, content: string): Promise<void> {
+    await fs.promises.writeFile(workspacePath(name), content);
   }
 
   async function expectFileContent(name: string, expectedContent: string): Promise<void> {
@@ -42,10 +42,22 @@ describe('main process file operations integration', () => {
     await expect(fs.promises.access(workspacePath(name))).rejects.toThrow();
   }
 
+  function renameFiles(operations: RenameOperation[]) {
+    return executeRenameBulk(workspaceDir, operations);
+  }
+
+  function deleteFiles(fileNames: string[], entries: TrashEntry[] = []) {
+    return executeDeleteBulk(workspaceDir, fileNames, trashDir, entries);
+  }
+
+  function restoreFiles(fileNames: string[], entries: TrashEntry[]) {
+    return executeRestoreBulk(workspaceDir, fileNames, entries);
+  }
+
   it('renames files and reports completed operations for history', async () => {
     await createFile('alpha.txt', 'alpha content');
 
-    const { result, completedOperations } = await executeRenameBulk(workspaceDir, [
+    const { result, completedOperations } = await renameFiles([
       { originalName: 'alpha.txt', newName: 'beta.txt' },
     ]);
 
@@ -66,16 +78,12 @@ describe('main process file operations integration', () => {
   it('moves deleted files to app trash and restores their original content', async () => {
     await createFile('report.txt', 'important report');
 
-    const deleteResult = await executeDeleteBulk(workspaceDir, ['report.txt'], trashDir, []);
+    const deleteResult = await deleteFiles(['report.txt']);
     expect(deleteResult.result.success).toBe(true);
     expect(deleteResult.trashEntries).toHaveLength(1);
     await expectFileMissing('report.txt');
 
-    const restoreResult = await executeRestoreBulk(
-      workspaceDir,
-      ['report.txt'],
-      deleteResult.trashEntries,
-    );
+    const restoreResult = await restoreFiles(['report.txt'], deleteResult.trashEntries);
     expect(restoreResult.result.success).toBe(true);
     expect(restoreResult.trashEntries).toHaveLength(0);
     await expectFileContent('report.txt', 'important report');
@@ -85,7 +93,7 @@ describe('main process file operations integration', () => {
     await createFile('alpha.txt', 'alpha');
     await createFile('beta.txt', 'beta');
 
-    const { result, completedOperations } = await executeRenameBulk(workspaceDir, [
+    const { result, completedOperations } = await renameFiles([
       { originalName: 'alpha.txt', newName: 'beta.txt' },
     ]);
 
@@ -98,10 +106,10 @@ describe('main process file operations integration', () => {
 
   it('does not overwrite an existing target on restore and keeps the trash entry', async () => {
     await createFile('notes.txt', 'old');
-    const deleteResult = await executeDeleteBulk(workspaceDir, ['notes.txt'], trashDir, []);
+    const deleteResult = await deleteFiles(['notes.txt']);
     await createFile('notes.txt', 'new');
 
-    const restoreResult = await executeRestoreBulk(workspaceDir, ['notes.txt'], deleteResult.trashEntries);
+    const restoreResult = await restoreFiles(['notes.txt'], deleteResult.trashEntries);
 
     expect(restoreResult.result.success).toBe(false);
     expect(restoreResult.result.error).toContain('already exists');

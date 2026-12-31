@@ -1,24 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-
-function collectFiles(directory, fileName) {
-  const results = [];
-  if (!fs.existsSync(directory)) return results;
-
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    const fullPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      results.push(...collectFiles(fullPath, fileName));
-    } else if (entry.name === fileName) {
-      results.push(fullPath);
-    }
-  }
-  return results;
-}
-
-function normalizeFilePath(value) {
-  return value.split('\\').join('/');
-}
+import { collectFiles, normalizeSeparators } from './lib/artifact-utils.mjs';
 
 const [inputDir, outputFile] = process.argv.slice(2);
 if (!inputDir || !outputFile) {
@@ -46,7 +28,7 @@ for (const reportFile of reportFiles) {
     const pathStart = block.indexOf('path="') + 'path="'.length;
     const pathEnd = block.indexOf('"', pathStart);
     if (pathStart > 0 && pathEnd > pathStart) {
-      const sourcePath = normalizeFilePath(block.slice(pathStart, pathEnd));
+      const sourcePath = normalizeSeparators(block.slice(pathStart, pathEnd));
       const normalizedBlock = block.slice(0, pathStart) + sourcePath + block.slice(pathEnd);
       if (!fileBlocks.has(sourcePath)) {
         fileBlocks.set(sourcePath, normalizedBlock);
