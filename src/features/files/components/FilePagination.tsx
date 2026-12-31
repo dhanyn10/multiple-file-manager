@@ -1,6 +1,5 @@
 interface FilePaginationProps {
   itemsPerPage: number;
-  setItemsPerPage: (value: number) => void;
   setCurrentPage: (value: number) => void;
   pageCount: number;
   currentPage: number;

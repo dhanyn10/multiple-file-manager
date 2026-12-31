@@ -16,7 +16,7 @@ import './styles/App.css';
  
 function App() {
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [itemsPerPage] = useState(10);
   const [showActionsInNavbar, setShowActionsInNavbar] = useState(false); // This state can be repurposed or removed if sidebar is always open when files are selected
   const [startIndex, setStartIndex] = useState('');
   const [endIndex, setEndIndex] = useState('');
@@ -228,7 +228,6 @@ function App() {
               </div>
               <FilePagination
                 itemsPerPage={itemsPerPage}
-                setItemsPerPage={setItemsPerPage}
                 setCurrentPage={setCurrentPage}
                 pageCount={pageCount}
                 totalItems={files.length}

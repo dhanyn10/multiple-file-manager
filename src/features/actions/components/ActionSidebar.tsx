@@ -286,39 +286,33 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
               </div>
             </div>
             {selectedAction === 'rename' && (
-              <>
-                <RenameByNameForm
-                  actionFrom={actionFrom}
-                  onActionFromChange={(value) => setActionFrom(value)}
-                  actionTo={actionTo}
-                  onActionToChange={(value) => setActionTo(value)}
-                />
-              </>
+              <RenameByNameForm
+                actionFrom={actionFrom}
+                onActionFromChange={(value) => setActionFrom(value)}
+                actionTo={actionTo}
+                onActionToChange={(value) => setActionTo(value)}
+              />
             )}
             {selectedAction === 'rename-by-index' && (
-              <>
-                <RenameByIndexForm
-                  startIndex={startIndex}
-                  onStartIndexChange={onStartIndexChange}
-                  endIndex={endIndex}
-                  onEndIndexChange={onEndIndexChange}
-                  actionTo={actionTo}
-                  onActionToChange={(value) => setActionTo(value)}
-                  maxFileNameLength={maxFileNameLength}
-                  setIndexOffset={setIndexOffset}
-                />
-              </>
+              <RenameByIndexForm
+                startIndex={startIndex}
+                onStartIndexChange={onStartIndexChange}
+                endIndex={endIndex}
+                onEndIndexChange={onEndIndexChange}
+                actionTo={actionTo}
+                onActionToChange={(value) => setActionTo(value)}
+                maxFileNameLength={maxFileNameLength}
+                setIndexOffset={setIndexOffset}
+              />
             )}
             {selectedAction === 'insert-at-index' && (
-              <>
-                <InsertAtIndexForm
-                  startIndex={startIndex}
-                  onStartIndexChange={onStartIndexChange}
-                  actionTo={actionTo}
-                  onActionToChange={(value) => setActionTo(value)}
-                  maxFileNameLength={maxFileNameLength}
-                />
-              </>
+              <InsertAtIndexForm
+                startIndex={startIndex}
+                onStartIndexChange={onStartIndexChange}
+                actionTo={actionTo}
+                onActionToChange={(value) => setActionTo(value)}
+                maxFileNameLength={maxFileNameLength}
+              />
             )}
           </div>
         </div>
