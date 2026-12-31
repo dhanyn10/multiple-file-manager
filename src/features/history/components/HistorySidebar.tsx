@@ -11,6 +11,7 @@ interface HistorySidebarProps {
   onUndo: (operation: RenameOperation) => void;
   onRedo: (operation: RenameOperation) => void;
   onClearHistory: () => void;
+  isBusy?: boolean;
   otherSidebarOpen: boolean;
   onResizeMove: (direction: 'left' | 'right') => void;
   onResizeStart: () => void;
@@ -26,7 +27,7 @@ export interface HistorySidebarRef {
 }
 
 const HistorySidebar = forwardRef<HistorySidebarRef, HistorySidebarProps>((props, ref) => {
-  const { otherSidebarOpen, onResizeMove, onResizeStart, onResizeEnd, undoStack, redoStack, onClose, onUndo, onRedo, onClearHistory, showResizeButtons, onCloseResizeButtons, onResizeCloseHover } = props;
+  const { otherSidebarOpen, onResizeMove, onResizeStart, onResizeEnd, undoStack, redoStack, onClose, onUndo, onRedo, onClearHistory, isBusy = false, showResizeButtons, onCloseResizeButtons, onResizeCloseHover } = props;
 
   const { sidebarWidth, setSidebarWidth, handleMouseDown } = useResizableSidebar({
     initialWidth: 384,
@@ -68,7 +69,8 @@ const HistorySidebar = forwardRef<HistorySidebarRef, HistorySidebarProps>((props
           <h3 className="text-lg font-semibold text-slate-900">Activity History</h3>
           <button
             onClick={onClearHistory}
-            className="text-slate-400 bg-transparent hover:bg-slate-200 hover:text-slate-900 rounded-lg text-sm p-1.5 inline-flex items-center"
+            disabled={isBusy}
+            className="text-slate-400 bg-transparent hover:bg-slate-200 hover:text-slate-900 rounded-lg text-sm p-1.5 inline-flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
             title="Clear history"
             aria-label="Clear history"
           >
@@ -105,7 +107,7 @@ const HistorySidebar = forwardRef<HistorySidebarRef, HistorySidebarProps>((props
                         <span>{op.originalName}</span>
                       </div>
                       <div className="absolute inset-0 flex items-center justify-center bg-slate-50/80 opacity-0 group-hover/item:opacity-100 transition-opacity">
-                        <button onClick={() => onRedo(op)} className="text-slate-500 hover:text-red-600" title="Redo rename">
+                        <button onClick={() => onRedo(op)} disabled={isBusy} className="text-slate-500 hover:text-red-600 disabled:opacity-50 disabled:cursor-not-allowed" title="Redo rename">
                           <FontAwesomeIcon icon={faRedo} size="lg" />
                         </button>
                       </div>
@@ -122,7 +124,7 @@ const HistorySidebar = forwardRef<HistorySidebarRef, HistorySidebarProps>((props
                     <td className="px-4 py-2 break-all text-green-600 font-semibold relative">
                       <span>{op.newName}</span>
                       <div className="absolute inset-0 flex items-center justify-center bg-slate-50/80 opacity-0 group-hover/item:opacity-100 transition-opacity">
-                        <button onClick={() => onUndo(op)} className="text-slate-500 hover:text-blue-600" title="Undo rename">
+                        <button onClick={() => onUndo(op)} disabled={isBusy} className="text-slate-500 hover:text-blue-600 disabled:opacity-50 disabled:cursor-not-allowed" title="Undo rename">
                           <FontAwesomeIcon icon={faUndo} size="lg" />
                         </button>
                       </div>

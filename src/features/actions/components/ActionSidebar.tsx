@@ -29,6 +29,7 @@ interface BaseActionSidebarProps {
   onClose: () => void;
   onExecute: (operations: RenameOperation[]) => void;
   onExecuteDelete: (operations: { fileName: string; timestamp: string }[]) => void;
+  isBusy: boolean;
   startIndex: string;
   onStartIndexChange: (value: string) => void;
   endIndex: string;
@@ -56,6 +57,7 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
   onClose,
   onExecute,
   onExecuteDelete,
+  isBusy,
   otherSidebarOpen,
   startIndex,
   onStartIndexChange,
@@ -353,18 +355,18 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
         {selectedAction === 'delete-duplicated' ? (
           <button
             onClick={handleDeleteDuplicates}
-            disabled={!selectedAction}
+            disabled={isBusy || !selectedAction}
             className="w-full px-4 py-2 bg-red-600 text-white font-semibold rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:bg-slate-400 disabled:cursor-not-allowed"
           >
-            Delete Duplicates
+            {isBusy ? 'Deleting...' : 'Delete Duplicates'}
           </button>
         ) : (
           <button
             onClick={handleExecute}
-            disabled={!selectedAction || (selectedAction === 'rename' && !actionFrom) || (selectedAction === 'rename-by-index' && startIndex === '') || (selectedAction === 'insert-at-index' && startIndex === '')}
+            disabled={isBusy || !selectedAction || (selectedAction === 'rename' && !actionFrom) || (selectedAction === 'rename-by-index' && startIndex === '') || (selectedAction === 'insert-at-index' && startIndex === '')}
             className="w-full px-4 py-2 bg-blue-600 text-white font-semibold rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-slate-400 disabled:cursor-not-allowed"
           >
-            Execute Rename
+            {isBusy ? 'Executing...' : 'Execute Rename'}
           </button>
         )}
       </div>
