@@ -1,7 +1,5 @@
 import { useState, useEffect } from 'react';
 import type { RenameOperation } from '../../../shared/types';
-import { IPC_CHANNELS } from '../../../shared/ipc/contract';
-import type { ClearHistoryResult } from '../../../shared/ipc/contract';
 
 export const useOperationHistory = (
     directory: string,
@@ -9,14 +7,15 @@ export const useOperationHistory = (
     setSelectedFiles: (files: Set<string>) => void,
     setLastSelectedFile: (file: string | null) => void,
     setRecentlyRenamed: (files: Set<string>) => void,
-    setIsHistorySidebarOpen: (isOpen: boolean) => void
+    setIsHistorySidebarOpen: (isOpen: boolean) => void,
+    onOperationComplete: () => void,
 ) => {
     const [undoStack, setUndoStack] = useState<RenameOperation[]>([]);
     const [redoStack, setRedoStack] = useState<RenameOperation[]>([]);
 
     useEffect(() => {
         const fetchHistory = async () => {
-            const savedHistory = await window.ipcRenderer.invoke(IPC_CHANNELS.getRenameHistory);
+            const savedHistory = await window.mfm.history.getRenameHistory();
             if (Array.isArray(savedHistory)) {
                 setUndoStack(savedHistory as RenameOperation[]);
                 setRedoStack([]);
@@ -25,75 +24,100 @@ export const useOperationHistory = (
         void fetchHistory();
     }, []);
 
-    const handleExecuteRename = (operations: RenameOperation[]) => {
-        if (operations.length > 0) {
-            window.ipcRenderer.send(IPC_CHANNELS.executeRename, directory, operations);
-            setUndoStack(prev => [...operations, ...prev]);
-            setRedoStack([]);
-            const newNames = new Set(operations.map(op => op.newName));
-            setRecentlyRenamed(newNames);
-            setIsHistorySidebarOpen(true);
+    const handleExecuteRename = async (operations: RenameOperation[]) => {
+        if (operations.length === 0) return;
+
+        const result = await window.mfm.actions.rename(directory, operations);
+        if (!result.success) {
+            console.error('Rename failed:', result.error);
+            return;
         }
+
+        setUndoStack(prev => [...operations, ...prev]);
+        setRedoStack([]);
+        const newNames = new Set(operations.map(op => op.newName));
+        setRecentlyRenamed(newNames);
+        setIsHistorySidebarOpen(true);
+        onOperationComplete();
     };
 
-    const handleExecuteDelete = (operations: { fileName: string; timestamp: string }[]) => {
-        if (operations.length > 0) {
-            const filesToDelete = operations.map(op => op.fileName);
-            window.ipcRenderer.send(IPC_CHANNELS.executeDelete, directory, filesToDelete);
+    const handleExecuteDelete = async (operations: { fileName: string; timestamp: string }[]) => {
+        if (operations.length === 0) return;
 
-            const undoOps: RenameOperation[] = operations.map(op => ({
-                originalName: op.fileName,
-                newName: `DELETED_${op.timestamp}`,
-                timestamp: op.timestamp,
-            }));
-
-            setUndoStack(prev => [...undoOps, ...prev]);
-            setRedoStack([]);
-            setRecentlyRenamed(new Set());
-            setIsHistorySidebarOpen(true);
-
-            const newSelectedFiles = new Set(selectedFiles);
-            filesToDelete.forEach(file => newSelectedFiles.delete(file));
-            setSelectedFiles(newSelectedFiles);
-            setLastSelectedFile(null);
+        const filesToDelete = operations.map(op => op.fileName);
+        const result = await window.mfm.actions.deleteFiles(directory, filesToDelete);
+        if (!result.success) {
+            console.error('Delete failed:', result.error);
+            return;
         }
+
+        const undoOps: RenameOperation[] = operations.map(op => ({
+            originalName: op.fileName,
+            newName: `DELETED_${op.timestamp}`,
+            timestamp: op.timestamp,
+        }));
+
+        setUndoStack(prev => [...undoOps, ...prev]);
+        setRedoStack([]);
+        setRecentlyRenamed(new Set());
+        setIsHistorySidebarOpen(true);
+
+        const newSelectedFiles = new Set(selectedFiles);
+        filesToDelete.forEach(file => newSelectedFiles.delete(file));
+        setSelectedFiles(newSelectedFiles);
+        setLastSelectedFile(null);
+        onOperationComplete();
     };
 
-    const handleUndo = (operationToUndo: RenameOperation) => {
+    const handleUndo = async (operationToUndo: RenameOperation) => {
         const newUndoStack = undoStack.filter(op => op.timestamp !== operationToUndo.timestamp);
         if (newUndoStack.length === undoStack.length) return;
 
+        let result;
         if (operationToUndo.newName.startsWith('DELETED_')) {
-            window.ipcRenderer.send(IPC_CHANNELS.executeRestore, directory, [operationToUndo.originalName]);
+            result = await window.mfm.actions.restore(directory, [operationToUndo.originalName]);
         } else {
             const reversedOp: RenameOperation = {
                 originalName: operationToUndo.newName,
                 newName: operationToUndo.originalName,
                 timestamp: new Date().toISOString()
             };
-            window.ipcRenderer.send(IPC_CHANNELS.executeRename, directory, [reversedOp]);
+            result = await window.mfm.actions.rename(directory, [reversedOp]);
+        }
+
+        if (!result.success) {
+            console.error('Undo failed:', result.error);
+            return;
         }
 
         setUndoStack(newUndoStack);
         setRedoStack(prev => [operationToUndo, ...prev]);
+        onOperationComplete();
     };
 
-    const handleRedo = (operationToRedo: RenameOperation) => {
+    const handleRedo = async (operationToRedo: RenameOperation) => {
         const newRedoStack = redoStack.filter(op => op.timestamp !== operationToRedo.timestamp);
         if (newRedoStack.length === redoStack.length) return;
 
+        let result;
         if (operationToRedo.newName.startsWith('DELETED_')) {
-            window.ipcRenderer.send(IPC_CHANNELS.executeDelete, directory, [operationToRedo.originalName]);
+            result = await window.mfm.actions.deleteFiles(directory, [operationToRedo.originalName]);
         } else {
-            window.ipcRenderer.send(IPC_CHANNELS.executeRename, directory, [operationToRedo]);
+            result = await window.mfm.actions.rename(directory, [operationToRedo]);
+        }
+
+        if (!result.success) {
+            console.error('Redo failed:', result.error);
+            return;
         }
 
         setRedoStack(newRedoStack);
         setUndoStack(prev => [operationToRedo, ...prev]);
+        onOperationComplete();
     };
 
     const handleClearHistory = async () => {
-        const result: ClearHistoryResult = await window.ipcRenderer.invoke(IPC_CHANNELS.clearRenameHistory);
+        const result = await window.mfm.history.clearRenameHistory();
         if (result.success) {
             setUndoStack([]);
             setRedoStack([]);

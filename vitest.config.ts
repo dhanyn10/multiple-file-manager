@@ -8,7 +8,7 @@ export default defineConfig({
       'default',
       ['vitest-sonar-reporter', {
         outputFile: 'coverage/sonar-report.xml',
-        onWritePath: (path: string) => path.replace(/\\/g, '/'),
+        onWritePath: (filePath: string) => filePath.replaceAll('\\', '/'),
       }],
     ],
     coverage: {
@@ -16,7 +16,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov'],
       reportsDirectory: 'coverage',
-      include: ['src/**/*.{ts,tsx}', 'electron/main/security.ts'],
+      include: ['src/**/*.{ts,tsx}', 'electron/main/security.ts', 'electron/main/trash.ts', 'electron/main/operations.ts'],
       exclude: [
         '**/*.test.{ts,tsx}',
         '**/*.d.ts',

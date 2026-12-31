@@ -8,7 +8,6 @@ export const IPC_CHANNELS = {
   executeRename: 'execute-rename',
   executeDelete: 'execute-delete',
   executeRestore: 'execute-restore',
-  renameComplete: 'rename-complete',
   getRenameHistory: 'get-rename-history',
   clearRenameHistory: 'clear-rename-history',
   openExternalLink: 'open-external-link',
@@ -17,9 +16,17 @@ export const IPC_CHANNELS = {
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
 
-export interface RenameCompleteResult {
+export interface BulkOperationItemResult {
+  item: string;
+  target?: string;
   success: boolean;
   error?: string;
+}
+
+export interface BulkOperationResult {
+  success: boolean;
+  error?: string;
+  results: BulkOperationItemResult[];
 }
 
 export interface ClearHistoryResult {
@@ -27,11 +34,24 @@ export interface ClearHistoryResult {
   error?: string;
 }
 
-export interface DirectoryContentsPayload {
-  files: FileEntry[];
-}
-
-export interface ExecuteRenamePayload {
-  dirPath: string;
-  operations: RenameOperation[];
+export interface MfmApi {
+  files: {
+    openDirectoryDialog: () => void;
+    getDirectoryContents: (dirPath: string) => void;
+    onDirectorySelected: (callback: (path: string) => void) => () => void;
+    onDirectoryContents: (callback: (files: FileEntry[]) => void) => () => void;
+  };
+  actions: {
+    rename: (dirPath: string, operations: RenameOperation[]) => Promise<BulkOperationResult>;
+    deleteFiles: (dirPath: string, fileNames: string[]) => Promise<BulkOperationResult>;
+    restore: (dirPath: string, fileNames: string[]) => Promise<BulkOperationResult>;
+  };
+  history: {
+    getRenameHistory: () => Promise<RenameOperation[]>;
+    clearRenameHistory: () => Promise<ClearHistoryResult>;
+  };
+  system: {
+    openExternalLink: (url: string) => void;
+    onMainProcessMessage: (callback: (message: string) => void) => () => void;
+  };
 }

@@ -1,6 +1,5 @@
 import { useState, useCallback } from 'react';
 import type { FileEntry } from '../../../shared/types';
-import { IPC_CHANNELS } from '../../../shared/ipc/contract';
 
 export const useFileManagement = () => {
   const [directory, setDirectory] = useState('');
@@ -11,7 +10,7 @@ export const useFileManagement = () => {
 
   const handleDirectorySelected = useCallback((path: string) => {
     setDirectory(path);
-    window.ipcRenderer.send(IPC_CHANNELS.getDirectoryContents, path);
+    window.mfm.files.getDirectoryContents(path);
     setSelectedFiles(new Set());
     setLastSelectedFile(null);
   }, []);
