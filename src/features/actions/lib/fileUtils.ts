@@ -14,6 +14,19 @@ export interface DuplicateFileParts {
   fullBaseName: string;
 }
 
+interface ParsedNumericFileName {
+  prefix: string;
+  numberString: string;
+  suffix: string;
+}
+
+interface DetectedSequence {
+  numbers: Set<number>;
+  originalPrefix: string;
+  originalSuffix: string;
+  paddingLength: number;
+}
+
 function isDigitCode(code: number): boolean {
   return code >= 48 && code <= 57;
 }
@@ -44,10 +57,12 @@ function isWhitespaceCode(code: number): boolean {
   );
 }
 
-interface ParsedNumericFileName {
-  prefix: string;
-  numberString: string;
-  suffix: string;
+function findTrailingDigitStart(value: string): number {
+  let digitStart = value.length;
+  while (digitStart > 0 && isDigitCode(value.charCodeAt(digitStart - 1))) {
+    digitStart--;
+  }
+  return digitStart;
 }
 
 /**
@@ -83,53 +98,83 @@ function parseNumericFileName(fileName: string): ParsedNumericFileName | null {
   };
 }
 
+function stripCopySuffix(baseName: string): string | null {
+  const marker = '_copy';
+  if (baseName.length <= marker.length || !baseName.endsWith(marker)) {
+    return null;
+  }
+  return baseName.slice(0, baseName.length - marker.length);
+}
+
+function stripNumericSuffix(baseName: string): string | null {
+  const digitStart = findTrailingDigitStart(baseName);
+  if (digitStart === baseName.length || digitStart < 2) {
+    return null;
+  }
+  if (baseName.charCodeAt(digitStart - 1) !== 95) { // _
+    return null;
+  }
+  return baseName.slice(0, digitStart - 1);
+}
+
+function findOpenParenForSuffix(baseName: string): number {
+  const length = baseName.length;
+  if (baseName.charCodeAt(length - 1) !== 41) { // )
+    return -1;
+  }
+
+  const openIndex = baseName.lastIndexOf('(');
+  if (openIndex === -1 || openIndex > length - 3) {
+    return -1;
+  }
+
+  for (let i = openIndex + 1; i < length - 1; i++) {
+    if (!isDigitCode(baseName.charCodeAt(i))) {
+      return -1;
+    }
+  }
+  return openIndex;
+}
+
+function findParenthesizedSuffixStart(baseName: string, openIndex: number): number {
+  let suffixStart = openIndex;
+  while (suffixStart > 1 && isWhitespaceCode(baseName.charCodeAt(suffixStart - 1))) {
+    suffixStart--;
+  }
+  if (suffixStart < 1 || suffixStart > openIndex) {
+    return -1;
+  }
+  return suffixStart;
+}
+
+function stripParenthesizedSuffix(baseName: string): string | null {
+  const openIndex = findOpenParenForSuffix(baseName);
+  if (openIndex === -1) return null;
+
+  const suffixStart = findParenthesizedSuffixStart(baseName, openIndex);
+  if (suffixStart === -1) return null;
+
+  return baseName.slice(0, suffixStart);
+}
+
 /**
  * Removes one trailing duplicate marker ("_1", "_copy", " (2)", etc.)
  * from the base name, keeping at least one character in the prefix.
  */
 function stripDuplicateSuffix(baseName: string): string {
-  const length = baseName.length;
+  return stripCopySuffix(baseName)
+    ?? stripNumericSuffix(baseName)
+    ?? stripParenthesizedSuffix(baseName)
+    ?? baseName;
+}
 
-  if (length > 5 && baseName.endsWith('_copy')) {
-    return baseName.slice(0, length - 5);
-  }
-
-  let digitStart = length;
-  while (digitStart > 0 && isDigitCode(baseName.charCodeAt(digitStart - 1))) {
-    digitStart--;
-  }
-  if (
-    digitStart < length &&
-    digitStart >= 2 &&
-    baseName.charCodeAt(digitStart - 1) === 95 // _
-  ) {
-    return baseName.slice(0, digitStart - 1);
-  }
-
-  if (baseName.charCodeAt(length - 1) === 41) { // )
-    const openIndex = baseName.lastIndexOf('(');
-    if (openIndex !== -1 && openIndex <= length - 3) {
-      let allDigits = true;
-      for (let i = openIndex + 1; i < length - 1; i++) {
-        if (!isDigitCode(baseName.charCodeAt(i))) {
-          allDigits = false;
-          break;
-        }
-      }
-
-      if (allDigits) {
-        let suffixStart = openIndex;
-        while (suffixStart > 1 && isWhitespaceCode(baseName.charCodeAt(suffixStart - 1))) {
-          suffixStart--;
-        }
-        if (suffixStart >= 1 && suffixStart <= openIndex) {
-          return baseName.slice(0, suffixStart);
-        }
-      }
+function hasValidExtension(fileName: string, lastDotIndex: number): boolean {
+  for (let i = lastDotIndex + 1; i < fileName.length; i++) {
+    if (!isWordCharCode(fileName.charCodeAt(i))) {
+      return false;
     }
   }
-
-  return baseName;
+  return true;
 }
 
 /**
@@ -142,11 +187,8 @@ export function getDuplicateFileParts(fileName: string): DuplicateFileParts | nu
   if (lastDotIndex <= 0 || lastDotIndex === fileName.length - 1) {
     return null;
   }
-
-  for (let i = lastDotIndex + 1; i < fileName.length; i++) {
-    if (!isWordCharCode(fileName.charCodeAt(i))) {
-      return null;
-    }
+  if (!hasValidExtension(fileName, lastDotIndex)) {
+    return null;
   }
 
   const extension = fileName.slice(lastDotIndex);
@@ -159,6 +201,56 @@ export function getDuplicateFileParts(fileName: string): DuplicateFileParts | nu
   };
 }
 
+function addFileToSequences(sequences: Map<string, DetectedSequence>, fileName: string): void {
+  const parsed = parseNumericFileName(fileName);
+  if (!parsed) return;
+
+  const { prefix, numberString, suffix } = parsed;
+  const paddingLength = numberString.length;
+  const sequenceKey = `${prefix}___${suffix}___${paddingLength}`;
+
+  let sequence = sequences.get(sequenceKey);
+  if (!sequence) {
+    sequence = {
+      numbers: new Set<number>(),
+      originalPrefix: prefix,
+      originalSuffix: suffix,
+      paddingLength,
+    };
+    sequences.set(sequenceKey, sequence);
+  }
+  sequence.numbers.add(Number.parseInt(numberString, 10));
+}
+
+function buildMissingSequence(sequence: DetectedSequence): MissingSequence | null {
+  const { numbers, originalPrefix, originalSuffix, paddingLength } = sequence;
+  if (numbers.size < 2) return null;
+
+  const sortedNumbers = Array.from(numbers).sort((a, b) => a - b);
+  const minNumber = sortedNumbers[0];
+  const maxNumber = sortedNumbers[sortedNumbers.length - 1];
+  const missingNumbers: number[] = [];
+
+  for (let i = minNumber; i <= maxNumber; i++) {
+    if (!numbers.has(i)) {
+      missingNumbers.push(i);
+    }
+  }
+
+  if (missingNumbers.length === 0) return null;
+
+  const formattedExampleNumber = String(sortedNumbers[0]).padStart(paddingLength, '0');
+  return {
+    prefix: originalPrefix,
+    suffix: originalSuffix,
+    missingNumbers,
+    minNumber,
+    maxNumber,
+    originalFormat: `${originalPrefix}${formattedExampleNumber}${originalSuffix}`,
+    paddingLength,
+  };
+}
+
 /**
  * Detects missing numerical sequences in a list of file names.
  * It looks for patterns like "file1.txt", "image_005.jpg", "document (10).pdf".
@@ -167,70 +259,16 @@ export function getDuplicateFileParts(fileName: string): DuplicateFileParts | nu
  * @returns An array of MissingSequence objects, each describing a detected gap.
  */
 export function detectMissingFiles(fileNames: string[]): MissingSequence[] {
-  const detectedSequences = new Map<string, {
-    numbers: Set<number>;
-    originalPrefix: string;
-    originalSuffix: string;
-    paddingLength: number;
-  }>();
-
+  const detectedSequences = new Map<string, DetectedSequence>();
   for (const fileName of fileNames) {
-    const parsed = parseNumericFileName(fileName);
-    if (!parsed) continue;
-
-    const { prefix, numberString, suffix } = parsed;
-    const number = Number.parseInt(numberString, 10);
-    const paddingLength = numberString.length;
-
-    // Create a unique key for the sequence based on prefix, suffix, and number padding length.
-    // This separates sequences like `file1.txt` from `file01.txt`.
-    const sequenceKey = `${prefix}___${suffix}___${paddingLength}`;
-
-    let sequence = detectedSequences.get(sequenceKey);
-    if (!sequence) {
-      sequence = {
-        numbers: new Set<number>(),
-        originalPrefix: prefix,
-        originalSuffix: suffix,
-        paddingLength,
-      };
-      detectedSequences.set(sequenceKey, sequence);
-    }
-    sequence.numbers.add(number);
+    addFileToSequences(detectedSequences, fileName);
   }
 
   const results: MissingSequence[] = [];
-
-  for (const { numbers, originalPrefix, originalSuffix, paddingLength } of detectedSequences.values()) {
-    const sortedNumbers = Array.from(numbers).sort((a, b) => a - b);
-
-    if (sortedNumbers.length > 1) { // Need at least two numbers to infer a sequence
-      const minNumber = sortedNumbers[0];
-      const maxNumber = sortedNumbers[sortedNumbers.length - 1];
-      const missingNumbers: number[] = [];
-
-      for (let i = minNumber; i <= maxNumber; i++) {
-        if (!numbers.has(i)) {
-          missingNumbers.push(i);
-        }
-      }
-
-      if (missingNumbers.length > 0) {
-        // Reconstruct a representative format string for display
-        const exampleNumber = sortedNumbers[0];
-        const formattedExampleNumber = String(exampleNumber).padStart(paddingLength, '0');
-        const originalFormat = `${originalPrefix}${formattedExampleNumber}${originalSuffix}`;
-
-        results.push({
-          prefix: originalPrefix,
-          suffix: originalSuffix,
-          missingNumbers,
-          minNumber,
-          maxNumber,
-          originalFormat,
-          paddingLength,
-        });
-      }
+  for (const sequence of detectedSequences.values()) {
+    const missingSequence = buildMissingSequence(sequence);
+    if (missingSequence) {
+      results.push(missingSequence);
     }
   }
   return results;
