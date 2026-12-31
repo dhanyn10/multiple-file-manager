@@ -18,8 +18,18 @@ export const useIpcListeners = ({
   onRenameComplete,
 }: IpcListeners) => {
   useEffect(() => {
-    const handleDirectorySelected = (_event: IpcRendererEvent, path: string) => onDirectorySelected(path);
-    const handleDirectoryContents = (_event: IpcRendererEvent, files: FileEntry[]) => onDirectoryContents(files);
+    const handleDirectorySelected = (_event: IpcRendererEvent, ...args: unknown[]) => {
+      const [path] = args;
+      if (typeof path === 'string') {
+        onDirectorySelected(path);
+      }
+    };
+    const handleDirectoryContents = (_event: IpcRendererEvent, ...args: unknown[]) => {
+      const [files] = args;
+      if (Array.isArray(files)) {
+        onDirectoryContents(files as FileEntry[]);
+      }
+    };
     const handleRenameComplete = () => onRenameComplete();
 
     window.ipcRenderer.on('directory-selected', handleDirectorySelected);
