@@ -1,4 +1,4 @@
-import { getDuplicateFileParts } from '../utils/fileUtils';
+import { getDuplicateFileParts } from '../lib/fileUtils';
 
 interface ActionPreviewProps {
   selectedFiles: Set<string>;

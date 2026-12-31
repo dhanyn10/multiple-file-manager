@@ -1,8 +1,8 @@
 import { forwardRef, useImperativeHandle } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faUndo, faRedo, faTrash, faTimes } from '@fortawesome/free-solid-svg-icons';
-import type { RenameOperation } from './ActionSidebar';
-import { useResizableSidebar } from '../hooks/useResizableSidebar';
+import type { RenameOperation } from '../../../shared/types';
+import { useResizableSidebar } from '../../../shared/lib/useResizableSidebar';
 
 interface HistorySidebarProps {
   undoStack: RenameOperation[];

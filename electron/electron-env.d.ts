@@ -22,11 +22,13 @@ declare namespace NodeJS {
 }
 
 // Used in Renderer process, expose in `preload.ts`
+type IpcChannel = import('../src/shared/ipc/contract').IpcChannel;
+
 interface Window {
   ipcRenderer: {
-    send: (channel: string, ...args: unknown[]) => void;
-    on: (channel: string, listener: (event: import('electron').IpcRendererEvent, ...args: unknown[]) => void) => void;
-    removeListener: (channel: string, listener: (event: import('electron').IpcRendererEvent, ...args: unknown[]) => void) => void;
-    invoke: <T>(channel: string, ...args: unknown[]) => Promise<T>;
+    send: (channel: IpcChannel, ...args: unknown[]) => void;
+    on: (channel: IpcChannel, listener: (event: import('electron').IpcRendererEvent, ...args: unknown[]) => void) => void;
+    removeListener: (channel: IpcChannel, listener: (event: import('electron').IpcRendererEvent, ...args: unknown[]) => void) => void;
+    invoke: <T>(channel: IpcChannel, ...args: unknown[]) => Promise<T>;
   }
 }

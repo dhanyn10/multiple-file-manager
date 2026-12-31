@@ -1,10 +1,7 @@
 import { useState, useEffect } from 'react';
-import { RenameOperation } from '../components/ActionSidebar';
-
-interface ClearHistoryResult {
-    success: boolean;
-    error?: string;
-}
+import type { RenameOperation } from '../../../shared/types';
+import { IPC_CHANNELS } from '../../../shared/ipc/contract';
+import type { ClearHistoryResult } from '../../../shared/ipc/contract';
 
 export const useOperationHistory = (
     directory: string,
@@ -19,7 +16,7 @@ export const useOperationHistory = (
 
     useEffect(() => {
         const fetchHistory = async () => {
-            const savedHistory = await window.ipcRenderer.invoke('get-rename-history');
+            const savedHistory = await window.ipcRenderer.invoke(IPC_CHANNELS.getRenameHistory);
             if (Array.isArray(savedHistory)) {
                 setUndoStack(savedHistory as RenameOperation[]);
                 setRedoStack([]);
@@ -30,7 +27,7 @@ export const useOperationHistory = (
 
     const handleExecuteRename = (operations: RenameOperation[]) => {
         if (operations.length > 0) {
-            window.ipcRenderer.send('execute-rename', directory, operations);
+            window.ipcRenderer.send(IPC_CHANNELS.executeRename, directory, operations);
             setUndoStack(prev => [...operations, ...prev]);
             setRedoStack([]);
             const newNames = new Set(operations.map(op => op.newName));
@@ -42,7 +39,7 @@ export const useOperationHistory = (
     const handleExecuteDelete = (operations: { fileName: string; timestamp: string }[]) => {
         if (operations.length > 0) {
             const filesToDelete = operations.map(op => op.fileName);
-            window.ipcRenderer.send('execute-delete', directory, filesToDelete);
+            window.ipcRenderer.send(IPC_CHANNELS.executeDelete, directory, filesToDelete);
 
             const undoOps: RenameOperation[] = operations.map(op => ({
                 originalName: op.fileName,
@@ -67,14 +64,14 @@ export const useOperationHistory = (
         if (newUndoStack.length === undoStack.length) return;
 
         if (operationToUndo.newName.startsWith('DELETED_')) {
-            window.ipcRenderer.send('execute-restore', directory, [operationToUndo.originalName]);
+            window.ipcRenderer.send(IPC_CHANNELS.executeRestore, directory, [operationToUndo.originalName]);
         } else {
             const reversedOp: RenameOperation = {
                 originalName: operationToUndo.newName,
                 newName: operationToUndo.originalName,
                 timestamp: new Date().toISOString()
             };
-            window.ipcRenderer.send('execute-rename', directory, [reversedOp]);
+            window.ipcRenderer.send(IPC_CHANNELS.executeRename, directory, [reversedOp]);
         }
 
         setUndoStack(newUndoStack);
@@ -86,9 +83,9 @@ export const useOperationHistory = (
         if (newRedoStack.length === redoStack.length) return;
 
         if (operationToRedo.newName.startsWith('DELETED_')) {
-            window.ipcRenderer.send('execute-delete', directory, [operationToRedo.originalName]);
+            window.ipcRenderer.send(IPC_CHANNELS.executeDelete, directory, [operationToRedo.originalName]);
         } else {
-            window.ipcRenderer.send('execute-rename', directory, [operationToRedo]);
+            window.ipcRenderer.send(IPC_CHANNELS.executeRename, directory, [operationToRedo]);
         }
 
         setRedoStack(newRedoStack);
@@ -96,7 +93,7 @@ export const useOperationHistory = (
     };
 
     const handleClearHistory = async () => {
-        const result: ClearHistoryResult = await window.ipcRenderer.invoke('clear-rename-history');
+        const result: ClearHistoryResult = await window.ipcRenderer.invoke(IPC_CHANNELS.clearRenameHistory);
         if (result.success) {
             setUndoStack([]);
             setRedoStack([]);

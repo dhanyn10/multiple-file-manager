@@ -12,6 +12,7 @@ import {
   resolveSafeChildPath,
 } from './security'
 import type { RenameOperation } from './security'
+import { IPC_CHANNELS } from '../../src/shared/ipc/contract'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -89,32 +90,32 @@ app.on('activate', () => {
 app.whenReady().then(() => {
   createWindow()
 
-  ipcMain.on('open-directory-dialog', (event) => {
+  ipcMain.on(IPC_CHANNELS.openDirectoryDialog, (event) => {
     dialog.showOpenDialog({
       properties: ['openDirectory']
     }).then(result => {
       if (!result.canceled && result.filePaths.length > 0) {
-        event.sender.send('directory-selected', result.filePaths[0]);
+        event.sender.send(IPC_CHANNELS.directorySelected, result.filePaths[0]);
       }
     }).catch(err => {
       console.log(err);
     });
   });
 
-  ipcMain.on('get-directory-contents', (event, dirPath: unknown) => {
+  ipcMain.on(IPC_CHANNELS.getDirectoryContents, (event, dirPath: unknown) => {
     let resolvedDir: string;
     try {
       resolvedDir = resolveDirectoryPath(dirPath);
     } catch (err) {
       console.error('Invalid directory path:', err);
-      event.sender.send('directory-contents', []);
+      event.sender.send(IPC_CHANNELS.directoryContents, []);
       return;
     }
 
     fs.readdir(resolvedDir, { withFileTypes: true }, (err, dirents) => {
       if (err) {
         console.error("Failed to read directory:", err);
-        event.sender.send('directory-contents', []);
+        event.sender.send(IPC_CHANNELS.directoryContents, []);
         return;
       }
       const fileList = dirents.map(dirent => ({
@@ -129,11 +130,11 @@ app.whenReady().then(() => {
         return a.name.localeCompare(b.name);
       });
 
-      event.sender.send('directory-contents', fileList);
+      event.sender.send(IPC_CHANNELS.directoryContents, fileList);
     });
   });
 
-  ipcMain.on('execute-rename', async (event, dirPath: unknown, operations: unknown) => {
+  ipcMain.on(IPC_CHANNELS.executeRename, async (event, dirPath: unknown, operations: unknown) => {
     try {
       const resolvedDir = resolveDirectoryPath(dirPath);
       if (!Array.isArray(operations)) {
@@ -152,14 +153,14 @@ app.whenReady().then(() => {
       }
       // Save the updated history array
       store.set('renameHistory', currentHistory.slice(0, 1000)); // Limit history to 1000 entries
-      event.sender.send('rename-complete', { success: true });
+      event.sender.send(IPC_CHANNELS.renameComplete, { success: true });
     } catch (err) {
       console.error('An error occurred during rename or history update:', err);
-      event.sender.send('rename-complete', { success: false, error: getErrorMessage(err) });
+      event.sender.send(IPC_CHANNELS.renameComplete, { success: false, error: getErrorMessage(err) });
     }
   });
 
-  ipcMain.on('execute-delete', async (event, dirPath: unknown, filesToDelete: unknown) => {
+  ipcMain.on(IPC_CHANNELS.executeDelete, async (event, dirPath: unknown, filesToDelete: unknown) => {
     try {
       const resolvedDir = resolveDirectoryPath(dirPath);
       if (!Array.isArray(filesToDelete)) {
@@ -173,14 +174,14 @@ app.whenReady().then(() => {
         const fullPath = resolveSafeChildPath(resolvedDir, fileName);
         await shell.trashItem(fullPath);
       }
-      event.sender.send('rename-complete', { success: true }); // Re-use rename-complete to trigger refresh
+      event.sender.send(IPC_CHANNELS.renameComplete, { success: true }); // Re-use rename-complete to trigger refresh
     } catch (err) {
       console.error('An error occurred during delete:', err);
-      event.sender.send('rename-complete', { success: false, error: getErrorMessage(err) });
+      event.sender.send(IPC_CHANNELS.renameComplete, { success: false, error: getErrorMessage(err) });
     }
   });
 
-  ipcMain.on('execute-restore', async (event, dirPath: unknown, filesToRestore: unknown) => {
+  ipcMain.on(IPC_CHANNELS.executeRestore, async (event, dirPath: unknown, filesToRestore: unknown) => {
     // NOTE: shell.trashItem does not have a native 'restore' function.
     // This is a simplified simulation. For a real restore, we would need to
     // manage our own "trash" folder or use platform-specific APIs.
@@ -197,18 +198,18 @@ app.whenReady().then(() => {
         }
         await fs.promises.writeFile(resolveSafeChildPath(resolvedDir, fileName), '');
       }
-      event.sender.send('rename-complete', { success: true });
+      event.sender.send(IPC_CHANNELS.renameComplete, { success: true });
     } catch (err) {
       console.error('An error occurred during restore:', err);
-      event.sender.send('rename-complete', { success: false, error: getErrorMessage(err) });
+      event.sender.send(IPC_CHANNELS.renameComplete, { success: false, error: getErrorMessage(err) });
     }
   });
 
-  ipcMain.handle('get-rename-history', () => {
+  ipcMain.handle(IPC_CHANNELS.getRenameHistory, () => {
     return store.get('renameHistory', []);
   });
 
-  ipcMain.handle('clear-rename-history', () => {
+  ipcMain.handle(IPC_CHANNELS.clearRenameHistory, () => {
     try {
       store.set('renameHistory', []);
       return { success: true };
@@ -218,7 +219,7 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.on('open-external-link', (_event, url: unknown) => {
+  ipcMain.on(IPC_CHANNELS.openExternalLink, (_event, url: unknown) => {
     const safeUrl = getSafeExternalUrl(url);
     if (!safeUrl) return;
     void shell.openExternal(safeUrl).catch(err => {

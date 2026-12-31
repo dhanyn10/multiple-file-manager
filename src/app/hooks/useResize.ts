@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, RefObject } from 'react';
-import { ActionSidebarRef } from '../components/ActionSidebar';
-import { HistorySidebarRef } from '../components/HistorySidebar';
+import type { ActionSidebarRef } from '../../features/actions';
+import type { HistorySidebarRef } from '../../features/history';
 
 export const useResize = (
     isModalOpen: boolean,

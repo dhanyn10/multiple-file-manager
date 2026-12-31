@@ -1,10 +1,7 @@
 import path from 'node:path'
+import type { RenameOperation } from '../../src/shared/types'
 
-export interface RenameOperation {
-  originalName: string
-  newName: string
-  timestamp?: string
-}
+export type { RenameOperation } from '../../src/shared/types'
 
 export function getErrorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)

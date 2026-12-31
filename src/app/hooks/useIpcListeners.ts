@@ -1,10 +1,7 @@
 import { useEffect } from 'react';
 import type { IpcRendererEvent } from 'electron';
-
-interface FileEntry {
-  name: string;
-  isDirectory: boolean;
-}
+import type { FileEntry } from '../../shared/types';
+import { IPC_CHANNELS } from '../../shared/ipc/contract';
 
 interface IpcListeners {
   onDirectorySelected: (path: string) => void;
@@ -32,14 +29,14 @@ export const useIpcListeners = ({
     };
     const handleRenameComplete = () => onRenameComplete();
 
-    window.ipcRenderer.on('directory-selected', handleDirectorySelected);
-    window.ipcRenderer.on('directory-contents', handleDirectoryContents);
-    window.ipcRenderer.on('rename-complete', handleRenameComplete);
+    window.ipcRenderer.on(IPC_CHANNELS.directorySelected, handleDirectorySelected);
+    window.ipcRenderer.on(IPC_CHANNELS.directoryContents, handleDirectoryContents);
+    window.ipcRenderer.on(IPC_CHANNELS.renameComplete, handleRenameComplete);
 
     return () => {
-      window.ipcRenderer.removeListener('directory-selected', handleDirectorySelected);
-      window.ipcRenderer.removeListener('directory-contents', handleDirectoryContents);
-      window.ipcRenderer.removeListener('rename-complete', handleRenameComplete);
+      window.ipcRenderer.removeListener(IPC_CHANNELS.directorySelected, handleDirectorySelected);
+      window.ipcRenderer.removeListener(IPC_CHANNELS.directoryContents, handleDirectoryContents);
+      window.ipcRenderer.removeListener(IPC_CHANNELS.renameComplete, handleRenameComplete);
     };
   }, [onDirectorySelected, onDirectoryContents, onRenameComplete]);
 };

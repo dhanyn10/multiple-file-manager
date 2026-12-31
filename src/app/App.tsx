@@ -1,19 +1,18 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import NavigationBar from './components/NavigationBar';
-import FileList from './components/FileList';
-import FilePagination from './components/FilePagination';
-import ActionButtons from './components/ActionButtons';
-import ActionSidebar, { ActionSidebarRef } from './components/ActionSidebar';
-import HistorySidebar, { HistorySidebarRef } from './components/HistorySidebar';
+import { FileList, FilePagination, useFileManagement } from '../features/files';
+import { ActionButtons, ActionSidebar, useActionStore } from '../features/actions';
+import type { ActionSidebarRef } from '../features/actions';
+import { HistorySidebar, useOperationHistory } from '../features/history';
+import type { HistorySidebarRef } from '../features/history';
 import { useIpcListeners } from './hooks/useIpcListeners';
-import { useFileManagement, FileEntry } from './hooks/useFileManagement';
 import { useSidebarState } from './hooks/useSidebarState';
 import { useResize } from './hooks/useResize';
-import { useOperationHistory } from './hooks/useOperationHistory';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useActionStore } from './store/useActionStore';
 import { faFolderPlus } from '@fortawesome/free-solid-svg-icons';
-import './App.css';
+import type { FileEntry } from '../shared/types';
+import { IPC_CHANNELS } from '../shared/ipc/contract';
+import './styles/App.css';
  
 function App() {
   const [currentPage, setCurrentPage] = useState(1);
@@ -60,7 +59,7 @@ function App() {
 
   const handleRenameComplete = useCallback(() => {
     if (directory) {
-      window.ipcRenderer.send('get-directory-contents', directory);
+      window.ipcRenderer.send(IPC_CHANNELS.getDirectoryContents, directory);
     }
     setSelectedFiles(new Set());
     setLastSelectedFile(null);
@@ -125,7 +124,7 @@ function App() {
   }, [selectedFiles.size]); // Re-observe if the toolbar appears/disappears
 
   const handleBrowseClick = () => {
-    window.ipcRenderer.send('open-directory-dialog');
+    window.ipcRenderer.send(IPC_CHANNELS.openDirectoryDialog);
   };
   // Pagination Logic
   const indexOfLastItem = currentPage * itemsPerPage;

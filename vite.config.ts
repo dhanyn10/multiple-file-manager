@@ -11,13 +11,17 @@ export default defineConfig({
     react(),
     electron({
       main: {
-        // Shortcut of `build.lib.entry`.
-        entry: 'electron/main.ts',
+        // Shortcut of `build.lib.entry`. Use an explicit name to keep the output at dist-electron/main.js.
+        entry: {
+          main: path.join(import.meta.dirname, 'electron/main/index.ts'),
+        },
       },
       preload: {
         // Shortcut of `build.rolldownOptions.input` (`build.rollupOptions.input` on Vite < 8).
-        // Preload scripts may contain Web assets, so use the `build.rolldownOptions.input` instead `build.lib.entry`.
-        input: path.join(import.meta.dirname, 'electron/preload.ts'),
+        // Use an explicit name to keep the output at dist-electron/preload.mjs.
+        input: {
+          preload: path.join(import.meta.dirname, 'electron/preload/index.ts'),
+        },
       },
     }),
   ],

@@ -1,12 +1,8 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFolder } from '@fortawesome/free-solid-svg-icons';
-import { getFileIcon } from '../utils/getFileIcon';
+import { getFileIcon } from '../lib/getFileIcon';
 import FileNameWithCursor from './FileNameWithCursor';
-
-interface FileEntry {
-  name: string;
-  isDirectory: boolean;
-}
+import type { FileEntry } from '../../../shared/types';
 
 interface FileListProps {
   currentFiles: FileEntry[];

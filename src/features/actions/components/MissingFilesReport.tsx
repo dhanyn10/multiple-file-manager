@@ -1,4 +1,4 @@
-import { MissingSequence } from '../utils/fileUtils';
+import type { MissingSequence } from '../lib/fileUtils';
 
 interface FormattedMissingSequence extends MissingSequence {
   start: string;

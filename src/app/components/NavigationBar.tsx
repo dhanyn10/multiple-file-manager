@@ -1,5 +1,6 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronLeft, faChevronRight } from '@fortawesome/free-solid-svg-icons';
+import { IPC_CHANNELS } from '../../shared/ipc/contract';
 
 interface NavigationBarProps {
   actionsSlot?: React.ReactNode;
@@ -14,7 +15,7 @@ interface NavigationBarProps {
 
 function NavigationBar({ actionsSlot, onHistoryClick, isHistorySidebarOpen, showResizeButtons, resizeDirection, onResizeMouseDown, onResizeMouseUp, isCloseResizeButtonHovered }: NavigationBarProps) {
   const handleExternalLink = (url: string) => {
-    window.ipcRenderer.send('open-external-link', url);
+    window.ipcRenderer.send(IPC_CHANNELS.openExternalLink, url);
   };
 
   return (

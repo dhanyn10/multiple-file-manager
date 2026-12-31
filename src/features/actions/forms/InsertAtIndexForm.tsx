@@ -1,4 +1,4 @@
-import RangeSlider from '../components/RangeSlider';
+import RangeSlider from '../../../shared/ui/RangeSlider';
 
 interface InsertAtIndexFormProps {
   startIndex: string;

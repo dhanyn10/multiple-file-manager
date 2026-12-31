@@ -1,21 +1,16 @@
 import { useRef, useEffect, useMemo, useState, forwardRef, useImperativeHandle } from 'react';
-import { useActionStore } from '../store/useActionStore';
-import { useClickOutside } from '../hooks/useClickOutside';
-import { detectMissingFiles, getDuplicateFileParts, MissingSequence as IMissingSequence } from '../utils/fileUtils';
-import { useResizableSidebar } from '../hooks/useResizableSidebar';
-import RenameByNameForm from '../actions/RenameByNameForm';
+import { useActionStore } from '../model/useActionStore';
+import { useClickOutside } from '../../../shared/lib/useClickOutside';
+import { detectMissingFiles, getDuplicateFileParts, MissingSequence as IMissingSequence } from '../lib/fileUtils';
+import { useResizableSidebar } from '../../../shared/lib/useResizableSidebar';
+import RenameByNameForm from '../forms/RenameByNameForm';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTimes } from '@fortawesome/free-solid-svg-icons';
-import RenameByIndexForm from '../actions/RenameByIndexForm';
-import InsertAtIndexForm from '../actions/InsertAtIndexForm';
-import MissingFilesReport from '../actions/MissingFilesReport';
-import ActionPreview from '../actions/ActionPreview';
-
-export interface RenameOperation {
-  originalName: string;
-  newName: string;
-  timestamp?: string;
-}
+import RenameByIndexForm from '../forms/RenameByIndexForm';
+import InsertAtIndexForm from '../forms/InsertAtIndexForm';
+import MissingFilesReport from './MissingFilesReport';
+import ActionPreview from './ActionPreview';
+import type { RenameOperation } from '../../../shared/types';
 
 interface FormattedMissingSequence extends IMissingSequence {
   start: string;
