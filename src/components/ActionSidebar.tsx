@@ -148,7 +148,7 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
     const operations: RenameOperation[] = [];
     if (selectedAction === 'rename' && actionFrom) {
       Array.from(selectedFiles).forEach(file => {
-        // Replace only the first occurrence by not using a global regex
+        // Replace only the first literal occurrence (string pattern, not a regex)
         const newName = file.replace(actionFrom, actionTo);
         if (newName !== file) {
           operations.push({ originalName: file, newName });
