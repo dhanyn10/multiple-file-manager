@@ -5,8 +5,8 @@ import { HistorySidebarRef } from '../components/HistorySidebar';
 export const useResize = (
     isModalOpen: boolean,
     isHistorySidebarOpen: boolean,
-    actionSidebarRef: RefObject<ActionSidebarRef>,
-    historySidebarRef: RefObject<HistorySidebarRef>
+    actionSidebarRef: RefObject<ActionSidebarRef | null>,
+    historySidebarRef: RefObject<HistorySidebarRef | null>
 ) => {
     const [isResizing, setIsResizing] = useState(false);
     const [showResizeButtons, setShowResizeButtons] = useState(false);

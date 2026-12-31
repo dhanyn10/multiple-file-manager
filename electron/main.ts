@@ -26,8 +26,18 @@ process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 
 
 let win: BrowserWindow | null
 
+interface RenameOperation {
+  originalName: string
+  newName: string
+  timestamp?: string
+}
+
+interface StoreSchema {
+  renameHistory: RenameOperation[]
+}
+
 // Initialize electron-store
-const store = new Store({
+const store = new Store<StoreSchema>({
   defaults: { renameHistory: [] }
 })
 
@@ -111,9 +121,9 @@ app.whenReady().then(() => {
     });
   });
 
-  ipcMain.on('execute-rename', async (event, dirPath, operations: any[]) => {
+  ipcMain.on('execute-rename', async (event, dirPath, operations: RenameOperation[]) => {
     try {
-      const currentHistory = (store.get('renameHistory') || []) as any[];
+      const currentHistory = store.get('renameHistory') || [];
       // Execute all operations sequentially
       for (const op of operations) {
         const oldPath = path.join(dirPath, op.originalName);

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { IpcRendererEvent } from 'electron';
+import type { IpcRendererEvent } from 'electron';
 
 interface FileEntry {
   name: string;

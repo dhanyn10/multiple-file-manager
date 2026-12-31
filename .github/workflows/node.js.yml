@@ -14,8 +14,8 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
-        # Use consistent Node.js versions
-        node-version: [22.x, 20.x]
+        # Use LTS Node.js version aligned with .nvmrc and package.json engines
+        node-version: [24.x]
 
     steps:
     - name: Checkout repository
@@ -28,7 +28,7 @@ jobs:
         cache: 'npm'
 
     - name: Install dependencies
-      run: npm install
+      run: npm ci
 
     - name: Build application
       run: npm run build -- --publish never
