@@ -21,6 +21,7 @@ export interface BulkOperationItemResult {
   target?: string;
   success: boolean;
   error?: string;
+  timestamp?: string;
 }
 
 export interface BulkOperationResult {

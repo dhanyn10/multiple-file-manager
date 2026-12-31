@@ -10,7 +10,12 @@ import {
   resolveDirectoryPath,
 } from './security'
 import type { RenameOperation } from './security'
-import { type TrashEntry } from './trash'
+import {
+  addDeleteHistoryEntries,
+  pruneTrashEntries,
+  removeHistoryEntriesForTrash,
+  type TrashEntry,
+} from './trash'
 import {
   executeDeleteBulk,
   executeRenameBulk,
@@ -66,6 +71,21 @@ const store = new Store<StoreSchema>({
 
 function getAppTrashDirectory(): string {
   return path.join(app.getPath('userData'), 'trash')
+}
+
+async function pruneTrashStorage(): Promise<void> {
+  const trashDirectory = getAppTrashDirectory();
+  const entries = store.get('trashEntries', []);
+  const { keptEntries, removedEntries } = await pruneTrashEntries(trashDirectory, entries);
+
+  if (removedEntries.length === 0) return;
+
+  store.set('trashEntries', keptEntries);
+  const currentHistory = store.get('renameHistory', []);
+  const filteredHistory = removeHistoryEntriesForTrash(currentHistory, removedEntries);
+  if (filteredHistory.length !== currentHistory.length) {
+    store.set('renameHistory', filteredHistory);
+  }
 }
 
 // Log the path to the console for easy access
@@ -154,7 +174,8 @@ app.on('activate', () => {
   }
 })
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  await pruneTrashStorage();
   createWindow()
 
   ipcMain.on(IPC_CHANNELS.openDirectoryDialog, (event) => {
@@ -237,6 +258,10 @@ app.whenReady().then(() => {
       );
       if (updatedTrashEntries.length !== trashEntries.length) {
         store.set('trashEntries', updatedTrashEntries);
+        const newTrashEntries = updatedTrashEntries.slice(trashEntries.length);
+        const currentHistory = store.get('renameHistory', []);
+        store.set('renameHistory', addDeleteHistoryEntries(currentHistory, newTrashEntries).slice(0, 1000));
+        await pruneTrashStorage();
       }
       if (!result.success) {
         console.error('An error occurred during delete:', result.error);
@@ -260,6 +285,13 @@ app.whenReady().then(() => {
       );
       if (updatedTrashEntries.length !== trashEntries.length) {
         store.set('trashEntries', updatedTrashEntries);
+        const updatedIds = new Set(updatedTrashEntries.map(entry => entry.id));
+        const restoredEntries = trashEntries.filter(entry => !updatedIds.has(entry.id));
+        const currentHistory = store.get('renameHistory', []);
+        const filteredHistory = removeHistoryEntriesForTrash(currentHistory, restoredEntries);
+        if (filteredHistory.length !== currentHistory.length) {
+          store.set('renameHistory', filteredHistory);
+        }
       }
       if (!result.success) {
         console.error('An error occurred during restore:', result.error);
