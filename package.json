@@ -42,17 +42,5 @@
     "vite": "^8.4.6",
     "vite-plugin-electron": "^1.2.0"
   },
-  "main": "dist-electron/main.js",
-  "build": {
-    "appId": "com.mfm.app",
-    "productName": "Multiple File Manager",
-    "files": [
-      "dist/**/*",
-      "dist-electron/**/*"
-    ],
-    "directories": {
-      "buildResources": "build",
-      "output": "release"
-    }
-  }
+  "main": "dist-electron/main.js"
 }

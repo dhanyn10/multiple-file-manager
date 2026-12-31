@@ -1,7 +1,7 @@
 import { useRef, useEffect, useMemo, useState, forwardRef, useImperativeHandle } from 'react';
 import { useActionStore } from '../store/useActionStore';
 import { useClickOutside } from '../hooks/useClickOutside';
-import { detectMissingFiles, MissingSequence as IMissingSequence } from '../utils/fileUtils';
+import { detectMissingFiles, getDuplicateFileParts, MissingSequence as IMissingSequence } from '../utils/fileUtils';
 import { useResizableSidebar } from '../hooks/useResizableSidebar';
 import RenameByNameForm from '../actions/RenameByNameForm';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -187,25 +187,16 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
 
   const handleDeleteDuplicates = () => {
     const files = Array.from(selectedFiles);
-    const baseFiles = new Map<string, string>();
-
-    // Regex to match patterns like `_0`, `_1`, `_copy`, `(1)`
-    const duplicatePattern = /(.+?)(?:_(\d+)|_copy|\s*\((\d+)\))?(\.\w+)$/;
+    const baseFiles = new Set<string>();
 
     // First pass: identify base files
     files.forEach(file => {
-      const match = file.match(duplicatePattern);
-      if (match) {
-        const baseName = match[1];
-        const extension = match[4];
-        const fullBaseName = `${baseName}${extension}`;
+      const parsed = getDuplicateFileParts(file);
+      if (!parsed) return;
 
-        // If the base file itself exists in the selection, mark it.
-        if (files.includes(fullBaseName)) {
-          if (!baseFiles.has(fullBaseName)) {
-            baseFiles.set(fullBaseName, fullBaseName);
-          }
-        }
+      // If the base file itself exists in the selection, mark it.
+      if (selectedFiles.has(parsed.fullBaseName)) {
+        baseFiles.add(parsed.fullBaseName);
       }
     });
 

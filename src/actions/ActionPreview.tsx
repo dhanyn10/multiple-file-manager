@@ -1,3 +1,5 @@
+import { getDuplicateFileParts } from '../utils/fileUtils';
+
 interface ActionPreviewProps {
   selectedFiles: Set<string>;
   selectedAction: string;
@@ -13,12 +15,9 @@ const ActionPreview = ({ selectedFiles, selectedAction, actionFrom, actionTo, st
     let status = '';
 
     if (selectedAction === 'delete-duplicated') {
-      const duplicatePattern = /(.+?)(?:_(\d+)|_copy|\s*\((\d+)\))?(\.\w+)$/;
-      const match = file.match(duplicatePattern);
-      if (match) {
-        const baseName = match[1];
-        const extension = match[4];
-        const fullBaseName = `${baseName}${extension}`;
+      const parsed = getDuplicateFileParts(file);
+      if (parsed) {
+        const { fullBaseName } = parsed;
         if (file !== fullBaseName && selectedFiles.has(fullBaseName)) {
           status = 'Will be deleted';
         } else {
