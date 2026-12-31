@@ -22,6 +22,14 @@ export const useResize = (
         }
     }, [isResizing]);
 
+    useEffect(() => () => {
+        if (resizeIntervalRef.current !== null) {
+            window.clearInterval(resizeIntervalRef.current);
+            resizeIntervalRef.current = null;
+        }
+        document.body.classList.remove('resizing-sidebar');
+    }, []);
+
     useEffect(() => {
         if (isResizing) {
             setShowResizeButtons(true);
@@ -55,13 +63,13 @@ export const useResize = (
     };
 
     const handleResizeMouseDown = (direction: 'left' | 'right') => {
-        if (resizeIntervalRef.current) clearInterval(resizeIntervalRef.current);
+        if (resizeIntervalRef.current !== null) window.clearInterval(resizeIntervalRef.current);
         handleResizeClick(direction);
         resizeIntervalRef.current = window.setInterval(() => handleResizeClick(direction), 50);
     };
 
     const handleResizeMouseUp = () => {
-        if (resizeIntervalRef.current) clearInterval(resizeIntervalRef.current);
+        if (resizeIntervalRef.current !== null) window.clearInterval(resizeIntervalRef.current);
         resizeIntervalRef.current = null;
     };
 

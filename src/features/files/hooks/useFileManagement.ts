@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import type { FileEntry } from '../../../shared/types';
 
 export const useFileManagement = () => {
@@ -7,22 +7,37 @@ export const useFileManagement = () => {
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
   const [lastSelectedFile, setLastSelectedFile] = useState<string | null>(null);
   const [recentlyRenamed, setRecentlyRenamed] = useState<Set<string>>(new Set());
+  const highlightTimeoutRef = useRef<number | null>(null);
+
+  const clearHighlightTimeout = useCallback(() => {
+    if (highlightTimeoutRef.current !== null) {
+      window.clearTimeout(highlightTimeoutRef.current);
+      highlightTimeoutRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => clearHighlightTimeout();
+  }, [clearHighlightTimeout]);
 
   const handleDirectorySelected = useCallback((path: string) => {
+    clearHighlightTimeout();
     setDirectory(path);
     window.mfm.files.getDirectoryContents(path);
     setSelectedFiles(new Set());
     setLastSelectedFile(null);
-  }, []);
+  }, [clearHighlightTimeout]);
 
   const handleDirectoryContents = useCallback((fileList: FileEntry[]) => {
     const onlyFiles = fileList.filter(file => !file.isDirectory);
     setFiles(onlyFiles);
+    clearHighlightTimeout();
     // After the file list is updated, clear the highlight after a delay
-    setTimeout(() => {
+    highlightTimeoutRef.current = window.setTimeout(() => {
       setRecentlyRenamed(new Set());
+      highlightTimeoutRef.current = null;
     }, 5000); // Highlight will last for 5 seconds
-  }, []);
+  }, [clearHighlightTimeout]);
 
   const handleFileSelect = (fileName: string, isShiftClick: boolean) => {
     const newSelectedFiles = new Set(selectedFiles);
