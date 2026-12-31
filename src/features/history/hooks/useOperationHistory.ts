@@ -1,5 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import type { RenameOperation } from '../../../shared/types';
+import type { BulkOperationResult } from '../../../shared/ipc/contract';
+
+const getErrorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+const formatOperationError = (label: string, result: BulkOperationResult): string => {
+    const succeededCount = result.results.filter(item => item.success).length;
+    const failedItem = result.results.find(item => !item.success);
+    const detail = result.error || failedItem?.error || 'Unknown error';
+    const partial = succeededCount > 0
+        ? ` (${succeededCount} item(s) succeeded before the operation failed)`
+        : '';
+    return `${label} failed: ${detail}${partial}`;
+};
 
 export const useOperationHistory = (
     directory: string,
@@ -12,6 +25,43 @@ export const useOperationHistory = (
 ) => {
     const [undoStack, setUndoStack] = useState<RenameOperation[]>([]);
     const [redoStack, setRedoStack] = useState<RenameOperation[]>([]);
+    const [isBusy, setIsBusy] = useState(false);
+    const [operationError, setOperationError] = useState<string | null>(null);
+    const busyRef = useRef(false);
+
+    const clearOperationError = useCallback(() => setOperationError(null), []);
+
+    const withBusy = useCallback(async <T,>(label: string, task: () => Promise<T>): Promise<T | null> => {
+        if (busyRef.current) return null;
+        busyRef.current = true;
+        setIsBusy(true);
+        setOperationError(null);
+        try {
+            return await task();
+        } catch (err) {
+            const message = `${label} failed: ${getErrorMessage(err)}`;
+            console.error(message, err);
+            setOperationError(message);
+            return null;
+        } finally {
+            busyRef.current = false;
+            setIsBusy(false);
+        }
+    }, []);
+
+    const runBulkOperation = useCallback(async (
+        label: string,
+        task: () => Promise<BulkOperationResult>,
+    ): Promise<BulkOperationResult | null> => {
+        const result = await withBusy(label, task);
+        if (!result) return null;
+        if (!result.success) {
+            const message = formatOperationError(label, result);
+            console.error(message, result);
+            setOperationError(message);
+        }
+        return result;
+    }, [withBusy]);
 
     useEffect(() => {
         const fetchHistory = async () => {
@@ -27,15 +77,16 @@ export const useOperationHistory = (
     const handleExecuteRename = async (operations: RenameOperation[]) => {
         if (operations.length === 0) return;
 
-        const result = await window.mfm.actions.rename(directory, operations);
-        if (!result.success) {
-            console.error('Rename failed:', result.error);
-            return;
-        }
+        const result = await runBulkOperation('Rename', () => window.mfm.actions.rename(directory, operations));
+        if (!result) return;
 
-        setUndoStack(prev => [...operations, ...prev]);
+        const succeededCount = result.results.filter(item => item.success).length;
+        const succeededOperations = operations.slice(0, succeededCount);
+        if (succeededOperations.length === 0) return;
+
+        setUndoStack(prev => [...succeededOperations, ...prev]);
         setRedoStack([]);
-        const newNames = new Set(operations.map(op => op.newName));
+        const newNames = new Set(succeededOperations.map(op => op.newName));
         setRecentlyRenamed(newNames);
         setIsHistorySidebarOpen(true);
         onOperationComplete();
@@ -45,13 +96,16 @@ export const useOperationHistory = (
         if (operations.length === 0) return;
 
         const filesToDelete = operations.map(op => op.fileName);
-        const result = await window.mfm.actions.deleteFiles(directory, filesToDelete);
-        if (!result.success) {
-            console.error('Delete failed:', result.error);
-            return;
-        }
+        const result = await runBulkOperation('Delete', () => window.mfm.actions.deleteFiles(directory, filesToDelete));
+        if (!result) return;
 
-        const undoOps: RenameOperation[] = operations.map(op => ({
+        const succeededNames = new Set(
+            result.results.filter(item => item.success).map(item => item.item),
+        );
+        const succeededOperations = operations.filter(op => succeededNames.has(op.fileName));
+        if (succeededOperations.length === 0) return;
+
+        const undoOps: RenameOperation[] = succeededOperations.map(op => ({
             originalName: op.fileName,
             newName: `DELETED_${op.timestamp}`,
             timestamp: op.timestamp,
@@ -63,7 +117,7 @@ export const useOperationHistory = (
         setIsHistorySidebarOpen(true);
 
         const newSelectedFiles = new Set(selectedFiles);
-        filesToDelete.forEach(file => newSelectedFiles.delete(file));
+        succeededNames.forEach(file => newSelectedFiles.delete(file));
         setSelectedFiles(newSelectedFiles);
         setLastSelectedFile(null);
         onOperationComplete();
@@ -73,22 +127,18 @@ export const useOperationHistory = (
         const newUndoStack = undoStack.filter(op => op.timestamp !== operationToUndo.timestamp);
         if (newUndoStack.length === undoStack.length) return;
 
-        let result;
-        if (operationToUndo.newName.startsWith('DELETED_')) {
-            result = await window.mfm.actions.restore(directory, [operationToUndo.originalName]);
-        } else {
+        const result = await runBulkOperation('Undo', () => {
+            if (operationToUndo.newName.startsWith('DELETED_')) {
+                return window.mfm.actions.restore(directory, [operationToUndo.originalName]);
+            }
             const reversedOp: RenameOperation = {
                 originalName: operationToUndo.newName,
                 newName: operationToUndo.originalName,
                 timestamp: new Date().toISOString()
             };
-            result = await window.mfm.actions.rename(directory, [reversedOp]);
-        }
-
-        if (!result.success) {
-            console.error('Undo failed:', result.error);
-            return;
-        }
+            return window.mfm.actions.rename(directory, [reversedOp]);
+        });
+        if (!result || !result.success) return;
 
         setUndoStack(newUndoStack);
         setRedoStack(prev => [operationToUndo, ...prev]);
@@ -99,17 +149,13 @@ export const useOperationHistory = (
         const newRedoStack = redoStack.filter(op => op.timestamp !== operationToRedo.timestamp);
         if (newRedoStack.length === redoStack.length) return;
 
-        let result;
-        if (operationToRedo.newName.startsWith('DELETED_')) {
-            result = await window.mfm.actions.deleteFiles(directory, [operationToRedo.originalName]);
-        } else {
-            result = await window.mfm.actions.rename(directory, [operationToRedo]);
-        }
-
-        if (!result.success) {
-            console.error('Redo failed:', result.error);
-            return;
-        }
+        const result = await runBulkOperation('Redo', () => {
+            if (operationToRedo.newName.startsWith('DELETED_')) {
+                return window.mfm.actions.deleteFiles(directory, [operationToRedo.originalName]);
+            }
+            return window.mfm.actions.rename(directory, [operationToRedo]);
+        });
+        if (!result || !result.success) return;
 
         setRedoStack(newRedoStack);
         setUndoStack(prev => [operationToRedo, ...prev]);
@@ -117,16 +163,20 @@ export const useOperationHistory = (
     };
 
     const handleClearHistory = async () => {
-        const result = await window.mfm.history.clearRenameHistory();
-        if (result.success) {
-            setUndoStack([]);
-            setRedoStack([]);
+        const result = await withBusy('Clear history', () => window.mfm.history.clearRenameHistory());
+        if (!result) return;
+        if (!result.success) {
+            setOperationError(`Clear history failed: ${result.error ?? 'Unknown error'}`);
+            return;
         }
+        setUndoStack([]);
+        setRedoStack([]);
     };
 
     return {
         undoStack, setUndoStack,
         redoStack, setRedoStack,
+        isBusy, operationError, clearOperationError,
         handleExecuteRename, handleExecuteDelete,
         handleUndo, handleRedo, handleClearHistory,
     };

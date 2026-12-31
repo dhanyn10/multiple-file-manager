@@ -10,6 +10,7 @@ import { useSidebarState } from './hooks/useSidebarState';
 import { useResize } from './hooks/useResize';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFolderPlus } from '@fortawesome/free-solid-svg-icons';
+import OperationToast from '../shared/ui/OperationToast';
 import type { FileEntry } from '../shared/types';
 import './styles/App.css';
  
@@ -77,6 +78,9 @@ function App() {
   const {
     undoStack,
     redoStack,
+    isBusy,
+    operationError,
+    clearOperationError,
     handleExecuteRename,
     handleExecuteDelete,
     handleUndo,
@@ -134,6 +138,9 @@ function App() {
 
   return (
     <div className="flex flex-col h-screen bg-slate-100 text-slate-800">
+      {operationError && (
+        <OperationToast message={operationError} onDismiss={clearOperationError} />
+      )}
       <NavigationBar
         isHistorySidebarOpen={isHistorySidebarOpen}
         showResizeButtons={showResizeButtons}
@@ -235,6 +242,7 @@ function App() {
             onClose={handleCloseModal}
             onExecute={handleExecuteRename}
             onExecuteDelete={handleExecuteDelete}
+            isBusy={isBusy}
             otherSidebarOpen={isHistorySidebarOpen}
             startIndex={startIndex}
             onStartIndexChange={setStartIndex}
@@ -258,6 +266,7 @@ function App() {
             onUndo={handleUndo}
             onRedo={handleRedo}
             onClearHistory={handleClearHistory}
+            isBusy={isBusy}
             otherSidebarOpen={isModalOpen}
             onResizeMove={setResizeDirection}
             onResizeStart={() => setIsResizing(true)}
