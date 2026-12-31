@@ -4,5 +4,26 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}', 'electron/**/*.test.ts'],
+    reporters: [
+      'default',
+      ['vitest-sonar-reporter', {
+        outputFile: 'coverage/sonar-report.xml',
+        onWritePath: (path: string) => path.replace(/\\/g, '/'),
+      }],
+    ],
+    coverage: {
+      enabled: true,
+      provider: 'v8',
+      reporter: ['text', 'lcov'],
+      reportsDirectory: 'coverage',
+      include: ['src/**/*.{ts,tsx}', 'electron/main/security.ts'],
+      exclude: [
+        '**/*.test.{ts,tsx}',
+        '**/*.d.ts',
+        'src/vite-env.d.ts',
+        'electron/electron-env.d.ts',
+        'src/app/main.tsx',
+      ],
+    },
   },
 });

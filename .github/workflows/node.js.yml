@@ -9,10 +9,14 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
 
     - name: Set up Node.js
       uses: actions/setup-node@v4
@@ -29,8 +33,12 @@ jobs:
     - name: Typecheck
       run: npm run typecheck
 
-    - name: Run unit tests
+    - name: Run unit tests with coverage
       run: npm test
+
+    - name: SonarQube Cloud Scan
+      if: env.SONAR_TOKEN != ''
+      uses: SonarSource/sonarqube-scan-action@v9.0.0
 
   build:
     runs-on: ${{ matrix.os }}

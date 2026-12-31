@@ -12,6 +12,8 @@ dist
 dist-electron
 release
 dist-ssr
+coverage
+.scannerwork
 *.local
 
 # Editor directories and files
