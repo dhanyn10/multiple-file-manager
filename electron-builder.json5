@@ -2,8 +2,10 @@
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
   "asar": true,
-  "productName": "File Manager",
+  "appId": "com.mfm.app",
+  "productName": "Multiple File Manager",
   "directories": {
+    "buildResources": "assets",
     "output": "release/${version}"
   },
   "files": [
@@ -25,6 +27,7 @@
         ]
       }
     ],
+    "icon": "assets/mfm-icon.ico",
     "artifactName": "${productName}-Windows-${version}-Setup.${ext}"
   },
   "nsis": {
@@ -37,6 +40,7 @@
     "target": [
       "AppImage"
     ],
+    "icon": "assets/mfm.png",
     "artifactName": "${productName}-Linux-${version}.${ext}"
   }
 }

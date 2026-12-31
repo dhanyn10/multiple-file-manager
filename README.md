@@ -13,3 +13,31 @@ A desktop application built with Electron, Vite, React, and TypeScript, designed
 - **Pattern Matching:** Select files based on regular expressions or simple text matching.
 - **Operation History:** View a log of all rename operations performed.
 - **Cross-Platform:** Runs on Windows, macOS, and Linux.
+
+## Tech Stack
+
+- Electron 45
+- React 19 with Zustand for state management
+- Vite 8 and TypeScript 6
+- Tailwind CSS 4
+- electron-builder 26
+
+## Requirements
+
+- Node.js `>=22.13.0` (LTS 24 is recommended, see `.nvmrc`)
+- npm
+
+## Development
+
+```sh
+npm ci
+npm run dev
+```
+
+## Scripts
+
+- `npm run dev` — start the Vite dev server and Electron in development mode
+- `npm run lint` — run ESLint
+- `npm run typecheck` — run TypeScript type checking
+- `npm test` — run unit tests with Vitest
+- `npm run build` — typecheck, build renderer/main/preload, and package the app with electron-builder
