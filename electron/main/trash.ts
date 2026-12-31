@@ -104,6 +104,72 @@ export interface TrashPruneResult {
   removedFileCount: number;
 }
 
+function isExpiredEntry(entry: TrashEntry, now: number, retentionMs: number): boolean {
+  const deletedAt = Date.parse(entry.deletedAt);
+  return !Number.isFinite(deletedAt) || now - deletedAt > retentionMs;
+}
+
+async function partitionTrashEntries(
+  entries: TrashEntry[],
+  now: number,
+  retentionMs: number,
+  keptEntries: TrashEntry[],
+  removedEntries: TrashEntry[],
+): Promise<void> {
+  for (const entry of entries) {
+    if (isExpiredEntry(entry, now, retentionMs) || !(await pathExists(entry.trashPath))) {
+      removedEntries.push(entry);
+    } else {
+      keptEntries.push(entry);
+    }
+  }
+}
+
+function trimExcessEntries(
+  keptEntries: TrashEntry[],
+  removedEntries: TrashEntry[],
+  maxEntries: number,
+): void {
+  while (keptEntries.length > maxEntries) {
+    const dropped = keptEntries.pop();
+    if (dropped) removedEntries.push(dropped);
+  }
+}
+
+function collectRemovedEntryPaths(
+  trashDirectory: string,
+  removedEntries: TrashEntry[],
+  filesToRemove: Set<string>,
+): void {
+  for (const entry of removedEntries) {
+    if (isInsideDirectory(trashDirectory, entry.trashPath)) {
+      filesToRemove.add(path.resolve(entry.trashPath));
+    }
+  }
+}
+
+async function collectOrphanTrashPaths(
+  trashDirectory: string,
+  keptPathKeys: Set<string>,
+  filesToRemove: Set<string>,
+): Promise<void> {
+  if (!(await pathExists(trashDirectory))) return;
+
+  const dirents = await fs.promises.readdir(trashDirectory, { withFileTypes: true });
+  for (const dirent of dirents) {
+    const fullPath = path.join(trashDirectory, dirent.name);
+    if (!keptPathKeys.has(normalizedPathKey(fullPath))) {
+      filesToRemove.add(path.resolve(fullPath));
+    }
+  }
+}
+
+async function removeTrashFiles(filesToRemove: Set<string>): Promise<void> {
+  for (const filePath of filesToRemove) {
+    await fs.promises.rm(filePath, { recursive: true, force: true });
+  }
+}
+
 /**
  * Removes expired trash entries, entries whose files are missing, excess
  * entries beyond the limit, and orphan files in the trash directory.
@@ -119,42 +185,14 @@ export async function pruneTrashEntries(
   const removedEntries: TrashEntry[] = [];
   const sortedEntries = [...entries].sort((a, b) => Date.parse(b.deletedAt) - Date.parse(a.deletedAt));
 
-  for (const entry of sortedEntries) {
-    const deletedAt = Date.parse(entry.deletedAt);
-    const isExpired = !Number.isFinite(deletedAt) || now - deletedAt > retentionMs;
-    if (isExpired || !(await pathExists(entry.trashPath))) {
-      removedEntries.push(entry);
-    } else {
-      keptEntries.push(entry);
-    }
-  }
-
-  while (keptEntries.length > maxEntries) {
-    const dropped = keptEntries.pop();
-    if (dropped) removedEntries.push(dropped);
-  }
+  await partitionTrashEntries(sortedEntries, now, retentionMs, keptEntries, removedEntries);
+  trimExcessEntries(keptEntries, removedEntries, maxEntries);
 
   const filesToRemove = new Set<string>();
   const keptPathKeys = new Set(keptEntries.map(entry => normalizedPathKey(entry.trashPath)));
-  for (const entry of removedEntries) {
-    if (isInsideDirectory(trashDirectory, entry.trashPath)) {
-      filesToRemove.add(path.resolve(entry.trashPath));
-    }
-  }
-
-  if (await pathExists(trashDirectory)) {
-    const dirents = await fs.promises.readdir(trashDirectory, { withFileTypes: true });
-    for (const dirent of dirents) {
-      const fullPath = path.join(trashDirectory, dirent.name);
-      if (!keptPathKeys.has(normalizedPathKey(fullPath))) {
-        filesToRemove.add(path.resolve(fullPath));
-      }
-    }
-  }
-
-  for (const filePath of filesToRemove) {
-    await fs.promises.rm(filePath, { recursive: true, force: true });
-  }
+  collectRemovedEntryPaths(trashDirectory, removedEntries, filesToRemove);
+  await collectOrphanTrashPaths(trashDirectory, keptPathKeys, filesToRemove);
+  await removeTrashFiles(filesToRemove);
 
   return { keptEntries, removedEntries, removedFileCount: filesToRemove.size };
 }
