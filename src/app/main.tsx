@@ -1,7 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.tsx'
-import { IPC_CHANNELS } from '../shared/ipc/contract'
 import './styles/index.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -11,6 +10,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 )
 
 // Use contextBridge
-window.ipcRenderer.on(IPC_CHANNELS.mainProcessMessage, (_event, message) => {
+window.mfm.system.onMainProcessMessage((message) => {
   console.log(message)
 })

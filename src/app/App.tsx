@@ -11,7 +11,6 @@ import { useResize } from './hooks/useResize';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFolderPlus } from '@fortawesome/free-solid-svg-icons';
 import type { FileEntry } from '../shared/types';
-import { IPC_CHANNELS } from '../shared/ipc/contract';
 import './styles/App.css';
  
 function App() {
@@ -59,7 +58,7 @@ function App() {
 
   const handleRenameComplete = useCallback(() => {
     if (directory) {
-      window.ipcRenderer.send(IPC_CHANNELS.getDirectoryContents, directory);
+      window.mfm.files.getDirectoryContents(directory);
     }
     setSelectedFiles(new Set());
     setLastSelectedFile(null);
@@ -69,7 +68,6 @@ function App() {
   useIpcListeners({
     onDirectorySelected: handleDirectorySelected,
     onDirectoryContents: handleLocalDirectoryContents,
-    onRenameComplete: handleRenameComplete,
   });
 
   const {
@@ -88,7 +86,8 @@ function App() {
     directory,
     selectedFiles, setSelectedFiles,
     setLastSelectedFile, setRecentlyRenamed,
-    setIsHistorySidebarOpen
+    setIsHistorySidebarOpen,
+    handleRenameComplete
   );
 
   // Effect to sync endIndex with startIndex
@@ -124,7 +123,7 @@ function App() {
   }, [selectedFiles.size]); // Re-observe if the toolbar appears/disappears
 
   const handleBrowseClick = () => {
-    window.ipcRenderer.send(IPC_CHANNELS.openDirectoryDialog);
+    window.mfm.files.openDirectoryDialog();
   };
   // Pagination Logic
   const indexOfLastItem = currentPage * itemsPerPage;

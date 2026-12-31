@@ -31,6 +31,7 @@ electron/
 - Renderer code must not import `electron/main/**` or `electron/preload/**`.
 - Electron main/preload may import pure types and constants from `src/shared/**`.
 - Use `IPC_CHANNELS` from `src/shared/ipc/contract.ts`; never hardcode IPC channel strings.
+- Renderer code must only call the typed `window.mfm` bridge defined by `MfmApi`; do not expose or use raw `ipcRenderer` in the renderer.
 - Keep feature internals private; add exports to the feature `index.ts` only when another module needs them.
 - Co-locate unit tests next to the module under test (`*.test.ts`).
 
