@@ -2,8 +2,8 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTimes } from '@fortawesome/free-solid-svg-icons';
 
 interface OperationToastProps {
-  message: string;
-  onDismiss: () => void;
+  readonly message: string;
+  readonly onDismiss: () => void;
 }
 
 export default function OperationToast({ message, onDismiss }: OperationToastProps) {

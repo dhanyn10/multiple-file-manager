@@ -138,7 +138,7 @@ export const useOperationHistory = (
             };
             return window.mfm.actions.rename(directory, [reversedOp]);
         });
-        if (!result || !result.success) return;
+        if (!result?.success) return;
 
         setUndoStack(newUndoStack);
         setRedoStack(prev => [operationToUndo, ...prev]);
@@ -155,7 +155,7 @@ export const useOperationHistory = (
             }
             return window.mfm.actions.rename(directory, [operationToRedo]);
         });
-        if (!result || !result.success) return;
+        if (!result?.success) return;
 
         setRedoStack(newRedoStack);
         setUndoStack(prev => [operationToRedo, ...prev]);
