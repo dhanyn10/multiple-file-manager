@@ -10,6 +10,7 @@ import RenameByIndexForm from '../forms/RenameByIndexForm';
 import InsertAtIndexForm from '../forms/InsertAtIndexForm';
 import MissingFilesReport from './MissingFilesReport';
 import ActionPreview from './ActionPreview';
+import SidebarResizer from '../../../shared/ui/SidebarResizer';
 import type { RenameOperation } from '../../../shared/types';
 
 interface FormattedMissingSequence extends IMissingSequence {
@@ -84,7 +85,6 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
   const actionDropdownRef = useRef<HTMLDivElement>(null);
   const [missingFilesReport, setMissingFilesReport] = useState<FormattedMissingSequence[] | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
-  const resizerRef = useRef<HTMLDivElement>(null);
   
   const { sidebarWidth, setSidebarWidth, maxWidth, handleMouseDown } = useResizableSidebar({
     initialWidth: 384,
@@ -102,13 +102,6 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
     },
     getWidth: () => sidebarWidth,
   }));
-
-  const handleResizerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    const delta = event.key === 'ArrowLeft' ? 10 : -10;
-    setSidebarWidth(current => Math.max(current + delta, 320));
-  };
 
   const maxFileNameLength = useMemo(() => {
     if (selectedFiles.size === 0) {
@@ -223,28 +216,14 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
       className="bg-slate-50 border-l border-slate-200 flex flex-col h-full relative select-none"
       style={{ width: `${sidebarWidth}px`, maxWidth: maxWidth }}
     >
-      <div
-        ref={resizerRef}
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize actions sidebar"
-        tabIndex={0}
+      <SidebarResizer
+        ariaLabel="Resize actions sidebar"
+        showResizeButtons={showResizeButtons}
         onMouseDown={handleMouseDown}
-        onKeyDown={handleResizerKeyDown}
-        className="absolute top-0 left-0 -ml-2 w-4 h-full cursor-col-resize z-30 flex items-center justify-center"
-        title="Resize sidebar"
-      >
-        <button
-          onClick={(e) => { e.stopPropagation(); onCloseResizeButtons(); }}
-          onMouseEnter={() => onResizeCloseHover(true)}
-          onMouseLeave={() => onResizeCloseHover(false)}
-          className={`bg-red-500 text-white hover:bg-red-600 rounded-full w-4 h-4 flex items-center justify-center transition-opacity duration-200 ${showResizeButtons ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-          aria-label="Close resize controls"
-          title="Close resize controls"
-        >
-          <FontAwesomeIcon icon={faTimes} className="w-2 h-2" />
-        </button>
-      </div>
+        onResizeByKeyboard={(delta) => setSidebarWidth(current => Math.max(current + delta, 320))}
+        onCloseResizeButtons={onCloseResizeButtons}
+        onResizeCloseHover={onResizeCloseHover}
+      />
 
       <div className="flex justify-between items-center p-4 border-b border-slate-200 flex-shrink-0">
         <h3 className="text-lg font-semibold text-slate-900">Actions</h3>

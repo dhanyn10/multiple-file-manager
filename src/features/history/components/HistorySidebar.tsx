@@ -1,8 +1,60 @@
 import { forwardRef, useImperativeHandle } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faUndo, faRedo, faTrash, faTimes } from '@fortawesome/free-solid-svg-icons';
+import SidebarResizer from '../../../shared/ui/SidebarResizer';
 import type { RenameOperation } from '../../../shared/types';
 import { useResizableSidebar } from '../../../shared/lib/useResizableSidebar';
+
+interface HistoryRowProps {
+  readonly operation: RenameOperation;
+  readonly actionType: 'undo' | 'redo';
+  readonly isBusy: boolean;
+  readonly onAction: (operation: RenameOperation) => void;
+}
+
+function HistoryRow({ operation, actionType, isBusy, onAction }: HistoryRowProps) {
+  const isUndo = actionType === 'undo';
+  const actionLabel = isUndo ? 'Undo rename' : 'Redo rename';
+  const actionIcon = isUndo ? faUndo : faRedo;
+  const actionOverlay = (
+    <div className="absolute inset-0 flex items-center justify-center bg-slate-50/80 opacity-0 group-hover/item:opacity-100 transition-opacity">
+      <button
+        type="button"
+        onClick={() => onAction(operation)}
+        disabled={isBusy}
+        className={`text-slate-500 disabled:opacity-50 disabled:cursor-not-allowed ${isUndo ? 'hover:text-blue-600' : 'hover:text-red-600'}`}
+        title={actionLabel}
+      >
+        <FontAwesomeIcon icon={actionIcon} size="lg" />
+      </button>
+    </div>
+  );
+
+  return (
+    <tr className={`bg-white border-b border-slate-200/60 group/item ${isUndo ? '' : 'opacity-60'}`}>
+      {isUndo ? (
+        <td className="px-4 py-2 font-medium text-slate-900 break-all">{operation.originalName}</td>
+      ) : (
+        <td className="px-4 py-2 font-medium text-slate-500 break-all relative">
+          <div className="flex items-center">
+            <span>{operation.originalName}</span>
+          </div>
+          {actionOverlay}
+        </td>
+      )}
+      {isUndo ? (
+        <td className="px-4 py-2 break-all text-green-600 font-semibold relative">
+          <span>{operation.newName}</span>
+          {actionOverlay}
+        </td>
+      ) : (
+        <td className="px-4 py-2 font-medium text-slate-500 break-all relative">
+          <span>{operation.newName}</span>
+        </td>
+      )}
+    </tr>
+  );
+}
 
 interface HistorySidebarProps {
   undoStack: RenameOperation[];
@@ -43,39 +95,19 @@ const HistorySidebar = forwardRef<HistorySidebarRef, HistorySidebarProps>((props
     getWidth: () => sidebarWidth,
   }));
 
-  const handleResizerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    const delta = event.key === 'ArrowLeft' ? 10 : -10;
-    setSidebarWidth(current => Math.max(current + delta, 320));
-  };
-
   return (
     <aside
       className="bg-slate-50 border-l border-slate-200 flex flex-col h-full relative select-none"
       style={{ width: `${sidebarWidth}px` }}
     >
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize history sidebar"
-        tabIndex={0}
+      <SidebarResizer
+        ariaLabel="Resize history sidebar"
+        showResizeButtons={showResizeButtons}
         onMouseDown={handleMouseDown}
-        onKeyDown={handleResizerKeyDown}
-        className="absolute top-0 left-0 -ml-2 w-4 h-full cursor-col-resize z-30 flex items-center justify-center"
-        title="Resize sidebar"
-      >
-        <button
-          onClick={(e) => { e.stopPropagation(); onCloseResizeButtons(); }}
-          onMouseEnter={() => onResizeCloseHover(true)}
-          onMouseLeave={() => onResizeCloseHover(false)}
-          className={`bg-red-500 text-white hover:bg-red-600 rounded-full w-4 h-4 flex items-center justify-center transition-opacity duration-200 ${showResizeButtons ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-          aria-label="Close resize controls"
-          title="Close resize controls"
-        >
-          <FontAwesomeIcon icon={faTimes} className="w-2 h-2" />
-        </button>
-      </div>
+        onResizeByKeyboard={(delta) => setSidebarWidth(current => Math.max(current + delta, 320))}
+        onCloseResizeButtons={onCloseResizeButtons}
+        onResizeCloseHover={onResizeCloseHover}
+      />
       <div className="flex justify-between items-center p-4 border-b border-slate-200 flex-shrink-0">
         <div className="flex items-center space-x-2">
           <h3 className="text-lg font-semibold text-slate-900">Activity History</h3>
@@ -113,35 +145,23 @@ const HistorySidebar = forwardRef<HistorySidebarRef, HistorySidebarProps>((props
               <tbody>
                 {/* Displaying items that can be redone */}
                 {redoStack.map((op, index) => (
-                  <tr key={`redo-${op.originalName}-${op.newName}-${index}`} className="bg-white border-b border-slate-200/60 opacity-60 group/item">
-                    <td className="px-4 py-2 font-medium text-slate-500 break-all relative">
-                      <div className="flex items-center">
-                        <span>{op.originalName}</span>
-                      </div>
-                      <div className="absolute inset-0 flex items-center justify-center bg-slate-50/80 opacity-0 group-hover/item:opacity-100 transition-opacity">
-                        <button onClick={() => onRedo(op)} disabled={isBusy} className="text-slate-500 hover:text-red-600 disabled:opacity-50 disabled:cursor-not-allowed" title="Redo rename">
-                          <FontAwesomeIcon icon={faRedo} size="lg" />
-                        </button>
-                      </div>
-                    </td>
-                    <td className="px-4 py-2 font-medium text-slate-500 break-all relative">
-                      <span>{op.newName}</span>
-                    </td>
-                  </tr>
+                  <HistoryRow
+                    key={`redo-${op.originalName}-${op.newName}-${index}`}
+                    operation={op}
+                    actionType="redo"
+                    isBusy={isBusy}
+                    onAction={onRedo}
+                  />
                 ))}
                 {/* Displaying items that can be undone */}
                 {undoStack.map((op, index) => (
-                  <tr key={`undo-${op.originalName}-${op.newName}-${index}`} className="bg-white border-b border-slate-200/60 group/item">
-                    <td className="px-4 py-2 font-medium text-slate-900 break-all">{op.originalName}</td>
-                    <td className="px-4 py-2 break-all text-green-600 font-semibold relative">
-                      <span>{op.newName}</span>
-                      <div className="absolute inset-0 flex items-center justify-center bg-slate-50/80 opacity-0 group-hover/item:opacity-100 transition-opacity">
-                        <button onClick={() => onUndo(op)} disabled={isBusy} className="text-slate-500 hover:text-blue-600 disabled:opacity-50 disabled:cursor-not-allowed" title="Undo rename">
-                          <FontAwesomeIcon icon={faUndo} size="lg" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                  <HistoryRow
+                    key={`undo-${op.originalName}-${op.newName}-${index}`}
+                    operation={op}
+                    actionType="undo"
+                    isBusy={isBusy}
+                    onAction={onUndo}
+                  />
                 ))}
               </tbody>
             </table>
