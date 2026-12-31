@@ -1,0 +1,87 @@
+name: SonarQube Scan
+
+on:
+  workflow_run:
+    workflows:
+      - Unit Tests (Linux)
+      - Unit Tests (Windows)
+      - E2E Tests (Linux)
+      - E2E Tests (Windows)
+    types: [ completed ]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: sonar-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  sonar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        fetch-depth: 0
+
+    - name: Set up Node.js
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version: '24.x'
+
+    - name: Wait for all test workflows and resolve run IDs
+      id: runs
+      env:
+        TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      run: node scripts/wait-for-test-workflows.mjs
+
+    - name: Download unit Linux coverage
+      uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      with:
+        name: coverage-unit-linux
+        path: artifacts/unit-linux
+        run-id: ${{ steps.runs.outputs.unit_linux }}
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Download unit Windows coverage
+      uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      with:
+        name: coverage-unit-windows
+        path: artifacts/unit-windows
+        run-id: ${{ steps.runs.outputs.unit_windows }}
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Download E2E Linux report
+      uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      with:
+        name: coverage-e2e-linux
+        path: artifacts/e2e-linux
+        run-id: ${{ steps.runs.outputs.e2e_linux }}
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Download E2E Windows report
+      uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      with:
+        name: coverage-e2e-windows
+        path: artifacts/e2e-windows
+        run-id: ${{ steps.runs.outputs.e2e_windows }}
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Merge LCOV coverage reports
+      run: node scripts/merge-lcov.mjs artifacts coverage/lcov.info
+
+    - name: Merge Sonar test execution reports
+      run: node scripts/merge-sonar-reports.mjs artifacts coverage/sonar-report.xml
+
+    - name: SonarQube Cloud Scan
+      if: env.SONAR_TOKEN != ''
+      uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0

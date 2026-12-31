@@ -1,0 +1,49 @@
+name: E2E Tests (Windows)
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ dev ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+    - name: Set up Node.js
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version: '24.x'
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci --ignore-scripts
+
+    - name: Build app for E2E
+      run: npm run build:app
+
+    - name: Run Electron E2E tests
+      run: npm run test:e2e
+
+    - name: Convert Playwright report to Sonar format
+      if: always()
+      run: node scripts/playwright-to-sonar.mjs e2e-results.json coverage-e2e/sonar-report.xml
+
+    - name: Upload E2E report artifact
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: coverage-e2e-windows
+        path: |
+          coverage-e2e/sonar-report.xml
+          playwright-report/
+        if-no-files-found: warn
