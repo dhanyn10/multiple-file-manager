@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useSelector } from 'react-redux';
 import NavigationBar from './components/NavigationBar';
 import FileList from './components/FileList';
 import FilePagination from './components/FilePagination';
@@ -12,7 +11,7 @@ import { useSidebarState } from './hooks/useSidebarState';
 import { useResize } from './hooks/useResize';
 import { useOperationHistory } from './hooks/useOperationHistory';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { RootState } from './store/store';
+import { useActionStore } from './store/useActionStore';
 import { faFolderPlus } from '@fortawesome/free-solid-svg-icons';
 import './App.css';
  
@@ -48,8 +47,8 @@ function App() {
     handleHistoryClick
   } = useSidebarState(setStartIndex, setEndIndex, setIndexOffset);
 
-  // Use the selectedAction from Redux store as the single source of truth
-  const selectedAction = useSelector((state: RootState) => state.actions.selectedAction);
+  // Use the selectedAction from the store as the single source of truth
+  const selectedAction = useActionStore((state) => state.selectedAction);
   const actionsToolbarRef = useRef<HTMLDivElement>(null);
   const actionSidebarRef = useRef<ActionSidebarRef>(null);
   const historySidebarRef = useRef<HistorySidebarRef>(null);

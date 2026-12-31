@@ -1,7 +1,5 @@
 import { useRef, useEffect, useMemo, useState, forwardRef, useImperativeHandle } from 'react';
-import { useSelector, useDispatch } from 'react-redux';
-import { RootState, AppDispatch } from '../store/store';
-import { setSelectedAction, setActionFrom, setActionTo, resetActionState } from '../store/actionsSlice';
+import { useActionStore } from '../store/useActionStore';
 import { useClickOutside } from '../hooks/useClickOutside';
 import { detectMissingFiles, MissingSequence as IMissingSequence } from '../utils/fileUtils';
 import { useResizableSidebar } from '../hooks/useResizableSidebar';
@@ -77,12 +75,13 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
   onResizeCloseHover,
 }, ref) => {
 
-  const dispatch: AppDispatch = useDispatch();
-  const {
-    selectedAction,
-    actionFrom,
-    actionTo
-  } = useSelector((state: RootState) => state.actions);
+  const selectedAction = useActionStore((state) => state.selectedAction);
+  const actionFrom = useActionStore((state) => state.actionFrom);
+  const actionTo = useActionStore((state) => state.actionTo);
+  const setSelectedAction = useActionStore((state) => state.setSelectedAction);
+  const setActionFrom = useActionStore((state) => state.setActionFrom);
+  const setActionTo = useActionStore((state) => state.setActionTo);
+  const resetActionState = useActionStore((state) => state.resetActionState);
 
   const [isActionDropdownOpen, setIsActionDropdownOpen] = useState(false);
   const actionDropdownRef = useRef<HTMLDivElement>(null);
@@ -139,7 +138,7 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
 
   const handleClose = () => {
     onClose();
-    dispatch(resetActionState());
+    resetActionState();
     setIsActionDropdownOpen(false);
   };
 
@@ -287,7 +286,7 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
                   <div className="absolute z-10 mt-1 w-full overflow-auto rounded-md bg-white py-1 text-base shadow-lg focus:outline-none sm:text-sm max-h-60">
                     <div
                       key="default-action"
-                      onClick={() => { dispatch(setSelectedAction('')); setIsActionDropdownOpen(false); }}
+                      onClick={() => { setSelectedAction(''); setIsActionDropdownOpen(false); }}
                       className="text-slate-500 relative cursor-pointer select-none py-2 pl-3 pr-9 hover:bg-blue-600 hover:text-white"
                     >
                       <span className="font-normal block truncate">-- Select Action --</span>
@@ -295,7 +294,7 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
                     {availableActions.map((action) => (
                       <div
                         key={action.value}
-                        onClick={() => { dispatch(setSelectedAction(action.value)); setIsActionDropdownOpen(false); }}
+                        onClick={() => { setSelectedAction(action.value); setIsActionDropdownOpen(false); }}
                         className="text-slate-900 relative cursor-pointer select-none py-2 pl-3 pr-9 hover:bg-blue-600 hover:text-white"
                       >
                         <span className="font-normal block truncate">{action.label}</span>
@@ -309,9 +308,9 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
               <>
                 <RenameByNameForm
                   actionFrom={actionFrom}
-                  onActionFromChange={(value) => dispatch(setActionFrom(value))}
+                  onActionFromChange={(value) => setActionFrom(value)}
                   actionTo={actionTo}
-                  onActionToChange={(value) => dispatch(setActionTo(value))}
+                  onActionToChange={(value) => setActionTo(value)}
                 />
               </>
             )}
@@ -323,7 +322,7 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
                   endIndex={endIndex}
                   onEndIndexChange={onEndIndexChange}
                   actionTo={actionTo}
-                  onActionToChange={(value) => dispatch(setActionTo(value))}
+                  onActionToChange={(value) => setActionTo(value)}
                   maxFileNameLength={maxFileNameLength}
                   setIndexOffset={setIndexOffset}
                 />
@@ -335,7 +334,7 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
                   startIndex={startIndex}
                   onStartIndexChange={onStartIndexChange}
                   actionTo={actionTo}
-                  onActionToChange={(value) => dispatch(setActionTo(value))}
+                  onActionToChange={(value) => setActionTo(value)}
                   maxFileNameLength={maxFileNameLength}
                 />
               </>
