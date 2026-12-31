@@ -19,8 +19,13 @@ src/
 electron/
   main/index.ts           # Electron main process entry and IPC handlers
   main/security.ts        # Path/URL validation helpers (unit tested)
+  main/file-operations.ts # Bulk file operation executors (integration tested)
   preload/index.ts        # contextBridge preload entry
   electron-env.d.ts       # Global renderer typings
+tests/
+  integration/main/       # Main process + real temp filesystem integration tests
+  integration/ui/         # React UI integration tests with mocked window.mfm (jsdom)
+  e2e/                    # Playwright Electron end-to-end tests
 ```
 
 ## Dependency Rules
@@ -42,7 +47,11 @@ npm ci --ignore-scripts
 npm run dev
 npm run lint
 npm run typecheck
+npm run test:unit
+npm run test:integration
 npm test
+npm run build:app
+npm run test:e2e
 npm run build -- --publish never
 ```
 

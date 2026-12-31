@@ -10,21 +10,14 @@ import {
   resolveDirectoryPath,
 } from './security'
 import type { RenameOperation } from './security'
+import { type TrashEntry } from './trash'
 import {
-  moveFileToAppTrash,
-  restoreTrashEntry,
-  type TrashEntry,
-} from './trash'
-import {
-  buildDeletePlan,
-  buildRenamePlan,
-  buildRestorePlan,
-  type DeletePlanItem,
-  type RenamePlanItem,
-  type RestorePlanItem,
-} from './operations'
+  executeDeleteBulk,
+  executeRenameBulk,
+  executeRestoreBulk,
+} from './file-operations'
 import { IPC_CHANNELS } from '../../src/shared/ipc/contract'
-import type { BulkOperationItemResult, BulkOperationResult } from '../../src/shared/ipc/contract'
+import type { BulkOperationResult } from '../../src/shared/ipc/contract'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -60,6 +53,10 @@ function resolveActiveDirectory(dirPath: unknown): string {
 interface StoreSchema {
   renameHistory: RenameOperation[]
   trashEntries: TrashEntry[]
+}
+
+if (process.env.MFM_USER_DATA_DIR) {
+  app.setPath('userData', process.env.MFM_USER_DATA_DIR)
 }
 
 // Initialize electron-store
@@ -209,87 +206,68 @@ app.whenReady().then(() => {
 
   ipcMain.handle(IPC_CHANNELS.executeRename, async (event, dirPath: unknown, operations: unknown): Promise<BulkOperationResult> => {
     if (!isTrustedSender(event)) return { success: false, error: 'Untrusted sender', results: [] };
-    const results: BulkOperationItemResult[] = [];
-    const currentHistory = store.get('renameHistory') || [];
-    let plan: RenamePlanItem[] = [];
     try {
       const resolvedDir = resolveActiveDirectory(dirPath);
-      plan = await buildRenamePlan(resolvedDir, operations);
-
-      for (const { operation, oldPath, newPath } of plan) {
-        await fs.promises.rename(oldPath, newPath);
-        results.push({ item: operation.originalName, target: operation.newName, success: true });
-        currentHistory.unshift({ originalName: operation.originalName, newName: operation.newName, timestamp: new Date().toISOString() });
+      const { result, completedOperations } = await executeRenameBulk(resolvedDir, operations);
+      if (completedOperations.length > 0) {
+        const currentHistory = store.get('renameHistory') || [];
+        for (const operation of completedOperations) currentHistory.unshift(operation);
+        store.set('renameHistory', currentHistory.slice(0, 1000));
       }
-      if (results.length > 0) store.set('renameHistory', currentHistory.slice(0, 1000));
-      return { success: true, results };
+      if (!result.success) {
+        console.error('An error occurred during rename:', result.error);
+      }
+      return result;
     } catch (err) {
-      if (results.length > 0) store.set('renameHistory', currentHistory.slice(0, 1000));
-      const failed = plan[results.length];
-      if (failed) {
-        results.push({
-          item: failed.operation.originalName,
-          target: failed.operation.newName,
-          success: false,
-          error: getErrorMessage(err),
-        });
-      }
-      console.error('An error occurred during rename or history update:', err);
-      return { success: false, error: getErrorMessage(err), results };
+      console.error('An error occurred during rename:', err);
+      return { success: false, error: getErrorMessage(err), results: [] };
     }
   });
 
   ipcMain.handle(IPC_CHANNELS.executeDelete, async (event, dirPath: unknown, filesToDelete: unknown): Promise<BulkOperationResult> => {
     if (!isTrustedSender(event)) return { success: false, error: 'Untrusted sender', results: [] };
-    const results: BulkOperationItemResult[] = [];
-    const trashEntries = store.get('trashEntries', []);
-    let plan: DeletePlanItem[] = [];
     try {
       const resolvedDir = resolveActiveDirectory(dirPath);
-      plan = await buildDeletePlan(resolvedDir, filesToDelete);
-      const trashDirectory = getAppTrashDirectory();
-
-      for (const { fileName, fullPath } of plan) {
-        const trashEntry = await moveFileToAppTrash(trashDirectory, fullPath, resolvedDir, fileName);
-        trashEntries.push(trashEntry);
-        store.set('trashEntries', trashEntries);
-        results.push({ item: fileName, success: true });
+      const trashEntries = store.get('trashEntries', []);
+      const { result, trashEntries: updatedTrashEntries } = await executeDeleteBulk(
+        resolvedDir,
+        filesToDelete,
+        getAppTrashDirectory(),
+        trashEntries,
+      );
+      if (updatedTrashEntries.length !== trashEntries.length) {
+        store.set('trashEntries', updatedTrashEntries);
       }
-      return { success: true, results };
+      if (!result.success) {
+        console.error('An error occurred during delete:', result.error);
+      }
+      return result;
     } catch (err) {
-      const failed = plan[results.length];
-      if (failed) {
-        results.push({ item: failed.fileName, success: false, error: getErrorMessage(err) });
-      }
       console.error('An error occurred during delete:', err);
-      return { success: false, error: getErrorMessage(err), results };
+      return { success: false, error: getErrorMessage(err), results: [] };
     }
   });
 
   ipcMain.handle(IPC_CHANNELS.executeRestore, async (event, dirPath: unknown, filesToRestore: unknown): Promise<BulkOperationResult> => {
     if (!isTrustedSender(event)) return { success: false, error: 'Untrusted sender', results: [] };
-    const results: BulkOperationItemResult[] = [];
-    const trashEntries = store.get('trashEntries', []);
-    let plan: RestorePlanItem[] = [];
     try {
       const resolvedDir = resolveActiveDirectory(dirPath);
-      plan = await buildRestorePlan(resolvedDir, filesToRestore, trashEntries);
-
-      for (const { fileName, targetPath, entry } of plan) {
-        await restoreTrashEntry(entry, targetPath);
-        const entryIndex = trashEntries.indexOf(entry);
-        if (entryIndex !== -1) trashEntries.splice(entryIndex, 1);
-        store.set('trashEntries', trashEntries);
-        results.push({ item: fileName, success: true });
+      const trashEntries = store.get('trashEntries', []);
+      const { result, trashEntries: updatedTrashEntries } = await executeRestoreBulk(
+        resolvedDir,
+        filesToRestore,
+        trashEntries,
+      );
+      if (updatedTrashEntries.length !== trashEntries.length) {
+        store.set('trashEntries', updatedTrashEntries);
       }
-      return { success: true, results };
+      if (!result.success) {
+        console.error('An error occurred during restore:', result.error);
+      }
+      return result;
     } catch (err) {
-      const failed = plan[results.length];
-      if (failed) {
-        results.push({ item: failed.fileName, success: false, error: getErrorMessage(err) });
-      }
       console.error('An error occurred during restore:', err);
-      return { success: false, error: getErrorMessage(err), results };
+      return { success: false, error: getErrorMessage(err), results: [] };
     }
   });
 
