@@ -13,10 +13,13 @@ export function isSafeFileName(value: unknown): value is string {
 
 export function resolveDirectoryPath(dirPath: unknown): string {
   if (typeof dirPath !== 'string' || dirPath.length === 0 || dirPath.includes('\0')) {
-    throw new Error('Invalid directory path')
+    throw new TypeError('Invalid directory path')
   }
   if (!path.isAbsolute(dirPath)) {
-    throw new Error('Directory path must be absolute')
+    throw new TypeError('Directory path must be absolute')
+  }
+  if (dirPath.split('\\').join('/').split('/').includes('..')) {
+    throw new Error('Directory path must not contain traversal segments')
   }
   return path.resolve(dirPath)
 }

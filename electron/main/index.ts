@@ -47,6 +47,15 @@ export const RENDERER_DIST = path.join(process.env.APP_ROOT, 'dist')
 process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 'public') : RENDERER_DIST
 
 let win: BrowserWindow | null
+let activeDirectory: string | null = null
+
+function resolveActiveDirectory(dirPath: unknown): string {
+  const resolvedDir = resolveDirectoryPath(dirPath);
+  if (activeDirectory === null || resolvedDir !== activeDirectory) {
+    throw new Error('Directory is not the active selection');
+  }
+  return resolvedDir;
+}
 
 interface StoreSchema {
   renameHistory: RenameOperation[]
@@ -157,7 +166,8 @@ app.whenReady().then(() => {
       properties: ['openDirectory']
     }).then(result => {
       if (!result.canceled && result.filePaths.length > 0) {
-        event.sender.send(IPC_CHANNELS.directorySelected, result.filePaths[0]);
+        activeDirectory = resolveDirectoryPath(result.filePaths[0]);
+        event.sender.send(IPC_CHANNELS.directorySelected, activeDirectory);
       }
     }).catch(err => {
       console.log(err);
@@ -168,7 +178,7 @@ app.whenReady().then(() => {
     if (!isTrustedSender(event)) return;
     let resolvedDir: string;
     try {
-      resolvedDir = resolveDirectoryPath(dirPath);
+      resolvedDir = resolveActiveDirectory(dirPath);
     } catch (err) {
       console.error('Invalid directory path:', err);
       event.sender.send(IPC_CHANNELS.directoryContents, []);
@@ -203,7 +213,7 @@ app.whenReady().then(() => {
     const currentHistory = store.get('renameHistory') || [];
     let plan: RenamePlanItem[] = [];
     try {
-      const resolvedDir = resolveDirectoryPath(dirPath);
+      const resolvedDir = resolveActiveDirectory(dirPath);
       plan = await buildRenamePlan(resolvedDir, operations);
 
       for (const { operation, oldPath, newPath } of plan) {
@@ -235,7 +245,7 @@ app.whenReady().then(() => {
     const trashEntries = store.get('trashEntries', []);
     let plan: DeletePlanItem[] = [];
     try {
-      const resolvedDir = resolveDirectoryPath(dirPath);
+      const resolvedDir = resolveActiveDirectory(dirPath);
       plan = await buildDeletePlan(resolvedDir, filesToDelete);
       const trashDirectory = getAppTrashDirectory();
 
@@ -262,7 +272,7 @@ app.whenReady().then(() => {
     const trashEntries = store.get('trashEntries', []);
     let plan: RestorePlanItem[] = [];
     try {
-      const resolvedDir = resolveDirectoryPath(dirPath);
+      const resolvedDir = resolveActiveDirectory(dirPath);
       plan = await buildRestorePlan(resolvedDir, filesToRestore, trashEntries);
 
       for (const { fileName, targetPath, entry } of plan) {

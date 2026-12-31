@@ -23,8 +23,11 @@ const MissingFilesReport = ({ report }: MissingFilesReportProps) => {
       </thead>
       <tbody>
         {report.length > 0 ? (
-          report.map((seq, index) => (
-            <tr key={index} className="bg-white border-b border-slate-200/60">
+          report.map((seq) => (
+            <tr
+              key={`${seq.prefix}|${seq.suffix}|${seq.paddingLength}|${seq.start}|${seq.end}`}
+              className="bg-white border-b border-slate-200/60"
+            >
               <td className="px-4 py-2 font-medium text-slate-900 break-all">Missing {seq.missingCount} file(s)</td>
               <td className="px-4 py-2 break-all text-red-500">Between {seq.start} and {seq.end}</td>
             </tr>

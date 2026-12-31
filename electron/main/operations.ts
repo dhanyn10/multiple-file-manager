@@ -43,7 +43,7 @@ async function pathExists(targetPath: string): Promise<boolean> {
  */
 export async function buildRenamePlan(directory: string, operations: unknown): Promise<RenamePlanItem[]> {
   if (!Array.isArray(operations)) {
-    throw new Error('Invalid rename operations');
+    throw new TypeError('Invalid rename operations');
   }
 
   const plan: RenamePlanItem[] = [];
@@ -84,7 +84,7 @@ export async function buildRenamePlan(directory: string, operations: unknown): P
 
 export async function buildDeletePlan(directory: string, filesToDelete: unknown): Promise<DeletePlanItem[]> {
   if (!Array.isArray(filesToDelete)) {
-    throw new Error('Invalid file list');
+    throw new TypeError('Invalid file list');
   }
 
   const plan: DeletePlanItem[] = [];
@@ -92,7 +92,7 @@ export async function buildDeletePlan(directory: string, filesToDelete: unknown)
 
   for (const fileName of filesToDelete) {
     if (!isSafeFileName(fileName)) {
-      throw new Error('Invalid file name');
+      throw new TypeError('Invalid file name');
     }
     const fullPath = resolveSafeChildPath(directory, fileName);
     const pathKey = normalizePathKey(fullPath);
@@ -118,7 +118,7 @@ export async function buildRestorePlan(
   trashEntries: TrashEntry[],
 ): Promise<RestorePlanItem[]> {
   if (!Array.isArray(filesToRestore)) {
-    throw new Error('Invalid file list');
+    throw new TypeError('Invalid file list');
   }
 
   const plan: RestorePlanItem[] = [];
@@ -126,7 +126,7 @@ export async function buildRestorePlan(
 
   for (const fileName of filesToRestore) {
     if (!isSafeFileName(fileName)) {
-      throw new Error('Invalid file name');
+      throw new TypeError('Invalid file name');
     }
     const targetPath = resolveSafeChildPath(directory, fileName);
     const pathKey = normalizePathKey(targetPath);
