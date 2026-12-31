@@ -43,13 +43,25 @@ const HistorySidebar = forwardRef<HistorySidebarRef, HistorySidebarProps>((props
     getWidth: () => sidebarWidth,
   }));
 
+  const handleResizerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const delta = event.key === 'ArrowLeft' ? 10 : -10;
+    setSidebarWidth(current => Math.max(current + delta, 320));
+  };
+
   return (
     <aside
       className="bg-slate-50 border-l border-slate-200 flex flex-col h-full relative select-none"
       style={{ width: `${sidebarWidth}px` }}
     >
       <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize history sidebar"
+        tabIndex={0}
         onMouseDown={handleMouseDown}
+        onKeyDown={handleResizerKeyDown}
         className="absolute top-0 left-0 -ml-2 w-4 h-full cursor-col-resize z-30 flex items-center justify-center"
         title="Resize sidebar"
       >

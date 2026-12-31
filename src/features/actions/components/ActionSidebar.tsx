@@ -103,6 +103,13 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
     getWidth: () => sidebarWidth,
   }));
 
+  const handleResizerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const delta = event.key === 'ArrowLeft' ? 10 : -10;
+    setSidebarWidth(current => Math.max(current + delta, 320));
+  };
+
   const maxFileNameLength = useMemo(() => {
     if (selectedFiles.size === 0) {
       return 100; // Default max length
@@ -152,11 +159,11 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
         }
       });
     } else if (selectedAction === 'rename-by-index' && startIndex !== '') {
-      const start = parseInt(startIndex, 10);
+      const start = Number.parseInt(startIndex, 10);
       // If endIndex is not provided, it means we replace only one character at startIndex.
-      const end = endIndex !== '' ? parseInt(endIndex, 10) : start + 1;
+      const end = endIndex !== '' ? Number.parseInt(endIndex, 10) : start + 1;
 
-      if (!isNaN(start) && !isNaN(end) && start < end) {
+      if (!Number.isNaN(start) && !Number.isNaN(end) && start < end) {
         Array.from(selectedFiles).forEach(file => {
           const lastDotIndex = file.lastIndexOf('.');
           // If there's an extension and the end goes beyond it, cap it at the dot.
@@ -171,8 +178,8 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
         });
       }
     } else if (selectedAction === 'insert-at-index' && startIndex !== '') {
-      const insertIndex = parseInt(startIndex, 10);
-      if (!isNaN(insertIndex)) {
+      const insertIndex = Number.parseInt(startIndex, 10);
+      if (!Number.isNaN(insertIndex)) {
         Array.from(selectedFiles).forEach(file => {
           const newName = file.slice(0, insertIndex) + actionTo + file.slice(insertIndex);
           operations.push({ originalName: file, newName: newName });
@@ -218,7 +225,12 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
     >
       <div
         ref={resizerRef}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize actions sidebar"
+        tabIndex={0}
         onMouseDown={handleMouseDown}
+        onKeyDown={handleResizerKeyDown}
         className="absolute top-0 left-0 -ml-2 w-4 h-full cursor-col-resize z-30 flex items-center justify-center"
         title="Resize sidebar"
       >
@@ -272,21 +284,23 @@ const ActionSidebar = forwardRef<ActionSidebarRef, BaseActionSidebarProps>(({
                 </button>
                 {isActionDropdownOpen && (
                   <div className="absolute z-10 mt-1 w-full overflow-auto rounded-md bg-white py-1 text-base shadow-lg focus:outline-none sm:text-sm max-h-60">
-                    <div
+                    <button
+                      type="button"
                       key="default-action"
                       onClick={() => { setSelectedAction(''); setIsActionDropdownOpen(false); }}
-                      className="text-slate-500 relative cursor-pointer select-none py-2 pl-3 pr-9 hover:bg-blue-600 hover:text-white"
+                      className="relative block w-full cursor-pointer select-none py-2 pl-3 pr-9 text-left text-slate-500 hover:bg-blue-600 hover:text-white"
                     >
                       <span className="font-normal block truncate">-- Select Action --</span>
-                    </div>
+                    </button>
                     {availableActions.map((action) => (
-                      <div
+                      <button
+                        type="button"
                         key={action.value}
                         onClick={() => { setSelectedAction(action.value); setIsActionDropdownOpen(false); }}
-                        className="text-slate-900 relative cursor-pointer select-none py-2 pl-3 pr-9 hover:bg-blue-600 hover:text-white"
+                        className="relative block w-full cursor-pointer select-none py-2 pl-3 pr-9 text-left text-slate-900 hover:bg-blue-600 hover:text-white"
                       >
                         <span className="font-normal block truncate">{action.label}</span>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 )}

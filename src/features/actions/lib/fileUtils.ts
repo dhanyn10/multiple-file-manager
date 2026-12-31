@@ -179,7 +179,7 @@ export function detectMissingFiles(fileNames: string[]): MissingSequence[] {
     if (!parsed) continue;
 
     const { prefix, numberString, suffix } = parsed;
-    const number = parseInt(numberString, 10);
+    const number = Number.parseInt(numberString, 10);
     const paddingLength = numberString.length;
 
     // Create a unique key for the sequence based on prefix, suffix, and number padding length.

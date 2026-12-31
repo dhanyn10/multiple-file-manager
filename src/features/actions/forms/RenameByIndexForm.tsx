@@ -30,13 +30,13 @@ const RenameByIndexForm = ({
       <label htmlFor="end-index" className="block mb-1 text-sm font-medium text-slate-900">End Index (optional)</label>
       <RangeSlider
         id="end-index"
-        min={parseInt(startIndex, 10) || 0}
+        min={Number.parseInt(startIndex, 10) || 0}
         max={maxFileNameLength + 1}
         value={endIndex}
         onChange={(e) => {
-          const newEndValue = parseInt(e.target.value, 10);
-          const startValue = parseInt(startIndex, 10) || 0;
-          const newEndIndex = isNaN(newEndValue) ? startValue : Math.max(startValue, newEndValue);
+          const newEndValue = Number.parseInt(e.target.value, 10);
+          const startValue = Number.parseInt(startIndex, 10) || 0;
+          const newEndIndex = Number.isNaN(newEndValue) ? startValue : Math.max(startValue, newEndValue);
           onEndIndexChange(String(newEndIndex));
           setIndexOffset(newEndIndex - startValue);
         }}
