@@ -16,7 +16,7 @@ import './styles/App.css';
  
 function App() {
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [itemsPerPage] = useState(10);
   const [showActionsInNavbar, setShowActionsInNavbar] = useState(false); // This state can be repurposed or removed if sidebar is always open when files are selected
   const [startIndex, setStartIndex] = useState('');
   const [endIndex, setEndIndex] = useState('');
@@ -186,7 +186,7 @@ function App() {
             </div>
           </div>
 
-          {files.length === 0 && directory === '' ? (
+          {files.length === 0 && directory === '' && (
             <button
               type="button"
               className="flex-grow flex flex-col items-center justify-center text-center p-4 mt-4 border-2 border-dashed border-slate-300 rounded-lg cursor-pointer hover:bg-slate-200 transition-colors"
@@ -196,12 +196,14 @@ function App() {
               <span className="text-xl font-semibold text-slate-600">Select a folder to get started</span>
               <span className="text-slate-500 mt-1">Click here to browse for a folder on your computer.</span>
             </button>
-          ) : files.length === 0 && directory !== '' ? (
+          )}
+          {files.length === 0 && directory !== '' && (
             <div className="flex-grow flex flex-col items-center justify-center text-center p-4 mt-4 border-2 border-dashed border-slate-300 rounded-lg">
               <h2 className="text-xl font-semibold text-slate-600">This folder is empty</h2>
               <p className="text-slate-500 mt-1">There are no files to display in this directory.</p>
             </div>
-          ) : (
+          )}
+          {files.length > 0 && (
             <div className="flex flex-col flex-grow mt-4 min-h-0 min-w-0">
               {selectedFiles.size > 0 && (
                 <div ref={actionsToolbarRef} className={`flex-shrink-0 mb-2 p-2 bg-slate-200 rounded-md flex items-center justify-between ${showActionsInNavbar ? 'opacity-0' : 'opacity-100'}`}>
@@ -226,7 +228,6 @@ function App() {
               </div>
               <FilePagination
                 itemsPerPage={itemsPerPage}
-                setItemsPerPage={setItemsPerPage}
                 setCurrentPage={setCurrentPage}
                 pageCount={pageCount}
                 totalItems={files.length}

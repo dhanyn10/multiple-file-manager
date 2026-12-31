@@ -14,6 +14,23 @@ interface FileListProps {
   onFileSelect: (fileName: string, isShiftClick: boolean) => void;
 }
 
+function getFileItemClass(
+  file: FileEntry,
+  highlightedFiles: Set<string>,
+  selectedFiles: Set<string>,
+): string {
+  if (file.isDirectory) {
+    return 'cursor-default hover:bg-gray-100';
+  }
+  if (highlightedFiles.has(file.name)) {
+    return 'bg-blue-100 hover:bg-white cursor-pointer';
+  }
+  if (selectedFiles.has(file.name)) {
+    return 'bg-blue-100 hover:bg-blue-50 cursor-pointer';
+  }
+  return 'cursor-pointer hover:bg-blue-50';
+}
+
 const FileList = ({
   currentFiles,
   selectedFiles,
@@ -45,15 +62,7 @@ const FileList = ({
               type="button"
               disabled={file.isDirectory}
               onClick={(e) => handleItemClick(e, file)}
-              className={`w-full p-2 flex items-center text-left file-item ${
-                file.isDirectory // Folder
-                  ? 'cursor-default hover:bg-gray-100' // Gray hover
-                  : highlightedFiles.has(file.name) // Newly renamed file
-                  ? 'bg-blue-100 hover:bg-white cursor-pointer' // Blue background, white on hover
-                  : selectedFiles.has(file.name) // Selected file
-                  ? 'bg-blue-100 hover:bg-blue-50 cursor-pointer' // Blue background, light blue on hover
-                  : 'cursor-pointer hover:bg-blue-50' // Normal file, light blue on hover
-              }`}
+              className={`w-full p-2 flex items-center text-left file-item ${getFileItemClass(file, highlightedFiles, selectedFiles)}`}
             >
               <FontAwesomeIcon
                 icon={file.isDirectory ? faFolder : getFileIcon(file.name)}

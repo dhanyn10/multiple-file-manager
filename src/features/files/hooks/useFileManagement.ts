@@ -1,6 +1,39 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import type { FileEntry } from '../../../shared/types';
 
+function toggleFileSelection(selectedFiles: Set<string>, fileName: string): Set<string> {
+  const nextSelection = new Set(selectedFiles);
+  if (nextSelection.has(fileName)) {
+    nextSelection.delete(fileName);
+  } else {
+    nextSelection.add(fileName);
+  }
+  return nextSelection;
+}
+
+function selectFileRange(
+  files: FileEntry[],
+  selectedFiles: Set<string>,
+  lastSelectedFile: string,
+  fileName: string,
+): Set<string> {
+  const lastIndex = files.findIndex(file => file.name === lastSelectedFile);
+  const currentIndex = files.findIndex(file => file.name === fileName);
+  if (lastIndex === -1 || currentIndex === -1) {
+    return toggleFileSelection(selectedFiles, fileName);
+  }
+
+  const nextSelection = new Set(selectedFiles);
+  const start = Math.min(lastIndex, currentIndex);
+  const end = Math.max(lastIndex, currentIndex);
+  for (let i = start; i <= end; i++) {
+    if (!files[i].isDirectory) {
+      nextSelection.add(files[i].name);
+    }
+  }
+  return nextSelection;
+}
+
 export const useFileManagement = () => {
   const [directory, setDirectory] = useState('');
   const [files, setFiles] = useState<FileEntry[]>([]);
@@ -40,35 +73,10 @@ export const useFileManagement = () => {
   }, [clearHighlightTimeout]);
 
   const handleFileSelect = (fileName: string, isShiftClick: boolean) => {
-    const newSelectedFiles = new Set(selectedFiles);
+    const newSelectedFiles = isShiftClick && lastSelectedFile
+      ? selectFileRange(files, selectedFiles, lastSelectedFile, fileName)
+      : toggleFileSelection(selectedFiles, fileName);
 
-    if (isShiftClick && lastSelectedFile) {
-      const lastIndex = files.findIndex(f => f.name === lastSelectedFile);
-      const currentIndex = files.findIndex(f => f.name === fileName);
-
-      if (lastIndex !== -1 && currentIndex !== -1) {
-        const start = Math.min(lastIndex, currentIndex);
-        const end = Math.max(lastIndex, currentIndex);
-
-        for (let i = start; i <= end; i++) {
-          if (!files[i].isDirectory) {
-            newSelectedFiles.add(files[i].name);
-          }
-        }
-      } else {
-        if (newSelectedFiles.has(fileName)) {
-          newSelectedFiles.delete(fileName);
-        } else {
-          newSelectedFiles.add(fileName);
-        }
-      }
-    } else {
-      if (newSelectedFiles.has(fileName)) {
-        newSelectedFiles.delete(fileName);
-      } else {
-        newSelectedFiles.add(fileName);
-      }
-    }
     setSelectedFiles(newSelectedFiles);
     setLastSelectedFile(fileName);
   };

@@ -2,14 +2,14 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronLeft, faChevronRight } from '@fortawesome/free-solid-svg-icons';
 
 interface NavigationBarProps {
-  actionsSlot?: React.ReactNode;
-  onHistoryClick: () => void;
-  isHistorySidebarOpen: boolean;
-  showResizeButtons: boolean;
-  onResizeMouseDown: (direction: 'left' | 'right') => void;
-  onResizeMouseUp: () => void;
-  isCloseResizeButtonHovered: boolean;
-  resizeDirection: 'left' | 'right' | null;
+  readonly actionsSlot?: React.ReactNode;
+  readonly onHistoryClick: () => void;
+  readonly isHistorySidebarOpen: boolean;
+  readonly showResizeButtons: boolean;
+  readonly onResizeMouseDown: (direction: 'left' | 'right') => void;
+  readonly onResizeMouseUp: () => void;
+  readonly isCloseResizeButtonHovered: boolean;
+  readonly resizeDirection: 'left' | 'right' | null;
 }
 
 function NavigationBar({ actionsSlot, onHistoryClick, isHistorySidebarOpen, showResizeButtons, resizeDirection, onResizeMouseDown, onResizeMouseUp, isCloseResizeButtonHovered }: NavigationBarProps) {
