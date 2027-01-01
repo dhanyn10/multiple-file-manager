@@ -18,8 +18,13 @@ function devCspPlugin(): Plugin {
   }
 }
 
+const isE2ECoverageBuild = process.env.MFM_E2E_COVERAGE === '1';
+
 // https://vitejs.dev/config/
 export default defineConfig({
+  build: {
+    sourcemap: isE2ECoverageBuild,
+  },
   plugins: [
     tailwindcss(),
     react(),
@@ -30,12 +35,22 @@ export default defineConfig({
         entry: {
           main: path.join(import.meta.dirname, 'electron/main/index.ts'),
         },
+        vite: {
+          build: {
+            sourcemap: isE2ECoverageBuild,
+          },
+        },
       },
       preload: {
         // Shortcut of `build.rolldownOptions.input` (`build.rollupOptions.input` on Vite < 8).
         // Use an explicit name to keep the output at dist-electron/preload.mjs.
         input: {
           preload: path.join(import.meta.dirname, 'electron/preload/index.ts'),
+        },
+        vite: {
+          build: {
+            sourcemap: isE2ECoverageBuild,
+          },
         },
       },
     }),

@@ -35,14 +35,22 @@ jobs:
           || sudo apt-get install -y xvfb libgtk-3-0 libnss3 libgbm1 libxss1 libasound2
 
     - name: Build app for E2E
+      env:
+        MFM_E2E_COVERAGE: '1'
       run: npm run build:app
 
     - name: Run Electron E2E tests
+      env:
+        MFM_E2E_COVERAGE: '1'
       run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" npm run test:e2e
 
     - name: Convert Playwright report to Sonar format
       if: always()
       run: node scripts/playwright-to-sonar.mjs e2e-results.json coverage-e2e/sonar-report.xml
+
+    - name: Convert E2E coverage to LCOV
+      if: always()
+      run: node scripts/e2e-coverage-to-lcov.mjs coverage-e2e/raw coverage-e2e/lcov.info
 
     - name: Upload E2E report artifact
       if: always()
@@ -50,6 +58,7 @@ jobs:
       with:
         name: coverage-e2e-linux
         path: |
+          coverage-e2e/lcov.info
           coverage-e2e/sonar-report.xml
           playwright-report/
         if-no-files-found: warn

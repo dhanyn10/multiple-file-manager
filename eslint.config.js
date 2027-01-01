@@ -7,7 +7,16 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 
 export default [
   {
-    ignores: ['dist', 'dist-electron', 'release', 'node_modules'],
+    ignores: [
+      'dist',
+      'dist-electron',
+      'release',
+      'node_modules',
+      'coverage',
+      'coverage-e2e',
+      'playwright-report',
+      'test-results',
+    ],
   },
   js.configs.recommended,
   {

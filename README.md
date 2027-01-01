@@ -44,4 +44,5 @@ npm run dev
 - `npm test` — run unit + integration tests with coverage for SonarCloud
 - `npm run build:app` — build renderer/main/preload without packaging
 - `npm run test:e2e` — run Playwright Electron E2E tests (requires `build:app` first)
+- `npm run coverage:e2e` — convert raw E2E coverage collected with `MFM_E2E_COVERAGE=1` into `coverage-e2e/lcov.info`
 - `npm run build` — typecheck, build renderer/main/preload, and package the app with electron-builder
